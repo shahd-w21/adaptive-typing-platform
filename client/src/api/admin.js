@@ -22,7 +22,8 @@ import { request, ApiError } from './client.js';
  * @returns {Promise<{ message: string }>}
  */
 export const checkAdminAccess = ({ signal } = {}) =>
-  request('/admin/ping', { signal });
+  request('/admin/ping', { signal, responseSchema: adminPingResponseSchema });
+
 
 // ---------------------------------------------------------------------------
 // Draft analytics fixture — used until BE-22 delivers real aggregates
@@ -129,4 +130,4 @@ export async function fetchAnalytics(filters = {}, { signal } = {}) {
 
   return parsed.data;
 }
-request('/admin/ping', { signal, responseSchema: adminPingResponseSchema });
+
