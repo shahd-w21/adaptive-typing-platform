@@ -2,6 +2,31 @@
 
 **Status: target acceptance plan plus dated implementation evidence; unrecorded checks remain unverified.** Use [setup](../README.md#quick-start) for verified commands when available and SRS sections 8–10 and 15 for acceptance rules.
 
+## FE-33 supporting/admin acceptance — 27 November 2026
+
+FE-33 is an acceptance and verification task. It confirms supporting flows against their live or explicitly labelled fixture boundaries and records unfinished backend routes separately.
+
+| Check | Evidence / result |
+| --- | --- |
+| Local unit/static checks | `npm test` passed 112 tests; `npm run lint` and `npm run build` passed (existing >500 kB bundle-size warning remains) |
+| Supporting certificate browser checks | `client/tests/e2e/certificates.spec.js` passed 3 Chrome checks: valid public record, revoked/not-found and unavailable error states, owned-list unavailable state, and Arabic Dark 320px reflow |
+| Integrated Admin browser checks | `client/tests/e2e/admin.spec.js` passed 3 Chrome checks: Student denial, Admin user/content/settings/moderation reachability on 320px, and Arabic Dark accessibility/private-log checks |
+| Forum acceptance | Existing `client/tests/e2e/forum.spec.js` remains comprehensive for report, accepted-answer, authored-text, hidden/deleted and retry flows. It is excluded from CI on Linux headless Chrome because the documented run hangs/timeouts under that environment |
+| Real versus fixture boundaries | Public certificate verification uses the existing real `/certificates/verify/:code` transport; owned certificate listing/PDF remains unavailable. Forum/Admin management/settings/content remain explicitly labelled fixtures; no fixture action claims persistence |
+| Remote CI | GitHub Actions run [46065597218](https://github.com/shahd-w21/adaptive-typing-platform/actions/runs/46065597218) succeeded for merge commit `ccd6e8f9e7935800832f519065cff9041f3ca0f7` (`CI` run 127). The workflow checks lint, unit, integration, build and selected browser specs |
+| Fresh clone | Isolated clone verified commit `ccd6e8f9e7935800832f519065cff9041f3ca0f7`. `npm ci`, `npm run setup:env`, Prisma generation, lint and build passed; unit tests passed 112/112 after Prisma generation. Node is 24.13.1 locally rather than pinned 24.14.0; database startup was blocked by the local 5432 port conflict, so database integration was not rerun |
+
+**Unfinished backend routes visible after FE-33 review:**
+
+| Area | Status |
+| --- | --- |
+| Owned certificate list/download/PDF | Route and owner DTO not implemented; the owned screen states `Certificate list not available yet` |
+| Forum | Development fixture only; public reading, exact routes, persistence, moderation and audit policy remain to agree |
+| Admin moderation | UI queue placeholder only; pin/hide/delete, report and audit persistence remain unimplemented |
+| Admin certificate revocation | UI placeholder only; revoke route/audit/public-status implications remain unimplemented |
+| Admin audit | Minimal audit view remains unimplemented; no raw keystrokes, tokens or private logs are displayed |
+| Full cross-browser/human acceptance | Firefox/Edge, manual screen readers, forced-colour and live-cookie/CORS journeys remain open |
+
 ## FE-23 admin content and settings verification — 27 November 2026
 
 FE-23 adds the development content-management and versioned learning-settings UI for SYS-42–43 and SYS-45.
