@@ -3,7 +3,11 @@
 // The analytics endpoint (GET /admin/analytics) is not yet implemented server-side
 // (pending BE-22). When the server returns 404 this module falls back to a
 // validated fixture so the UI can be built and tested without the real endpoint.
-import { analyticsFiltersSchema, analyticsResponseSchema } from '@typeflow/shared';
+import {
+  analyticsFiltersSchema,
+  analyticsResponseSchema,
+  adminPingResponseSchema,
+} from '@typeflow/shared';
 import { request, ApiError } from './client.js';
 
 // ---------------------------------------------------------------------------
@@ -18,7 +22,8 @@ import { request, ApiError } from './client.js';
  * @returns {Promise<{ message: string }>}
  */
 export const checkAdminAccess = ({ signal } = {}) =>
-  request('/admin/ping', { signal });
+  request('/admin/ping', { signal, responseSchema: adminPingResponseSchema });
+
 
 // ---------------------------------------------------------------------------
 // Draft analytics fixture — used until BE-22 delivers real aggregates
@@ -125,3 +130,4 @@ export async function fetchAnalytics(filters = {}, { signal } = {}) {
 
   return parsed.data;
 }
+

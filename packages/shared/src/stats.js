@@ -89,3 +89,9 @@ export const progressFiltersSchema = z
     pageSize: z.number().int().positive().max(100).default(10),
   })
   .strict();
+
+/** Response DTO for the admin access probe (GET /admin/ping). */
+export const adminPingResponseSchema = z.object({
+  message: z.string(),
+});
+
