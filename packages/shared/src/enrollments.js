@@ -38,3 +38,54 @@ export const myEnrollmentsResponseSchema = z.object({
 export const enrollCourseRequestSchema = z.object({
   courseId: z.string().min(1),
 });
+
+/** Placement diagnostic outcome and provenance schemas (SYS-16, SYS-60) */
+export const placementStatusSchema = z.enum(['not_started', 'completed', 'skipped']);
+export const placementStartingLevelSchema = z.enum(['beginner', 'intermediate', 'advanced']);
+
+export const placementExemptionRecordSchema = z.object({
+  groupId: z.number().int(),
+  groupName: z.string(),
+  prerequisiteId: z.number().int().nullable().optional(),
+  reason: z.string(),
+});
+
+export const placementDecisionSchema = z.object({
+  status: placementStatusSchema,
+  decision: z.enum(['beginner_placed', 'exemptions_granted', 'skipped']),
+  startingLevel: placementStartingLevelSchema,
+  eligibleGroupIds: z.array(z.number().int()).default([]),
+  unlockedKeys: z.array(z.string()).default([]),
+  exemptions: z.array(placementExemptionRecordSchema).default([]),
+  reasonCode: z.string(),
+  reason: z.string(),
+  assessedAt: z.string().optional(),
+  provenance: z
+    .object({
+      engineVersion: z.string(),
+      targetWpm: z.number().optional(),
+      targetLatencyMs: z.number().optional(),
+      maxAllowedLatency: z.number().optional(),
+    })
+    .optional(),
+});
+
+export const courseEntryRecommendationSchema = z.object({
+  courseId: z.string(),
+  courseTitle: z.string().optional(),
+  startingLessonId: z.string().nullable(),
+  startingUnitId: z.string().nullable(),
+  actionLabel: z.string(),
+  reasonCode: z.string(),
+  reason: z.string(),
+  exemptLessonIds: z.array(z.string()).default([]),
+  requiresEntryCheck: z.boolean().default(false),
+});
+
+export const reassessmentEligibilitySchema = z.object({
+  allowed: z.boolean(),
+  remainingMs: z.number().nonnegative(),
+  nextAllowedAt: z.string().nullable().optional(),
+  reasonCode: z.string().optional(),
+  reason: z.string().optional(),
+});
