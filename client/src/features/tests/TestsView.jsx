@@ -5,8 +5,7 @@ import { useTranslation } from '../../i18n/useTranslation.js';
 
 export function TestsView({ onStartTimed }) {
   const { t } = useTranslation();
-  const [selectedDuration, setSelectedDuration] = useState(3);
-  const [consentName, setConsentName] = useState(true);
+  const [duration, setDuration] = useState(1);
 
   return (
     <div className="max-w-220 my-0 mx-auto">
@@ -37,11 +36,14 @@ export function TestsView({ onStartTimed }) {
                 <button
                   key={d}
                   type="button"
-                  onClick={() => setSelectedDuration(d)}
+                  aria-pressed={duration === d}
+                  onClick={() => setDuration(d)}
                   className={[
-                    "flex-1 h-10 rounded-control border-2 font-bold cursor-pointer",
-                    selectedDuration === d ? 'border-learning-accent bg-learning-soft text-learning-strong' : 'border-border-subtle bg-surface text-ink',
-                  ].filter(Boolean).join(' ')}
+                    'min-h-11 flex-1 rounded-control border-2 font-bold',
+                    duration === d
+                      ? 'border-learning-accent bg-learning-soft text-learning-strong'
+                      : 'border-border-subtle bg-surface text-ink hover:bg-subtle',
+                  ].join(' ')}
                 >
                   {d} {t(d > 1 ? 'test.minutes' : 'test.minute')}
                 </button>
@@ -51,18 +53,17 @@ export function TestsView({ onStartTimed }) {
 
           <button
             type="button"
-            onClick={() => onStartTimed(selectedDuration)}
-            className="inline-flex items-center justify-center gap-2 py-0 px-6 font-body rtl:font-arabic text-[16px] font-bold text-action-foreground bg-action-primary border-0 rounded-full cursor-pointer no-underline shadow-primary [transition:background-color_var(--motion-fast),_box-shadow_var(--motion-fast)] enabled:hover:bg-action-hover enabled:active:bg-action-pressed enabled:active:shadow-none disabled:bg-disabled-bg disabled:text-disabled-text disabled:cursor-not-allowed disabled:shadow-none w-full h-12"
+            disabled={!onStartTimed}
+            onClick={() => onStartTimed?.(duration)}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-action-primary px-6 font-bold text-action-foreground shadow-primary transition-colors enabled:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text disabled:shadow-none"
           >
-            <PlayIcon size={18} />
-            <span>{t('test.startTimed', { duration: selectedDuration })}</span>
+            <PlayIcon size={18} aria-hidden="true" />
+            <span>{t('test.startTimed', { duration })}</span>
           </button>
         </div>
 
         {/* Certified Test Card */}
-        <div
-          className="rounded-card border-2 border-learning-accent bg-surface p-4 shadow-card [transition:translate_var(--motion-fast),_box-shadow_var(--motion-fast),_border-color_var(--motion-fast)] sm:p-6"
-        >
+        <div className="rounded-card border-2 border-learning-accent bg-surface p-4 shadow-card [transition:translate_var(--motion-fast),_box-shadow_var(--motion-fast),_border-color_var(--motion-fast)] sm:p-6">
           <div className="text-learning-strong mb-3">
             <ShieldIcon size={32} />
           </div>
@@ -73,29 +74,14 @@ export function TestsView({ onStartTimed }) {
             {t('test.certifiedDescription')}
           </p>
 
-          <div
-            className="p-3.5 rounded-control bg-subtle text-[13px] text-muted mb-5"
-          >
-            <div className="font-bold text-ink mb-1">
-              {t('test.thresholds')}
-            </div>
-            <div>• {t('test.minimumNet')}</div>
-            <div>• {t('test.minimumAccuracy')}</div>
-            <div>• {t('test.strictDuration')}</div>
-          </div>
-
-          <label className="flex items-center gap-2 text-[13px] mb-5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={consentName}
-              onChange={(e) => setConsentName(e.target.checked)}
-            />
-            <span>{t('test.consent')}</span>
-          </label>
+          <p role="note" className="mb-5 rounded-control bg-warning-soft p-3 text-sm text-warning-text">
+            {t('test.certifiedUnavailable')}
+          </p>
 
           <button
             type="button"
-            className="inline-flex items-center justify-center gap-2 py-0 px-6 font-body rtl:font-arabic text-[16px] font-bold text-action-foreground border-0 rounded-full cursor-pointer no-underline [transition:background-color_var(--motion-fast),_box-shadow_var(--motion-fast)] enabled:hover:bg-action-hover enabled:active:bg-action-pressed enabled:active:shadow-none disabled:bg-disabled-bg disabled:text-disabled-text disabled:cursor-not-allowed disabled:shadow-none w-full h-12 bg-learning-accent shadow-node"
+            disabled
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-disabled-bg px-6 font-bold text-disabled-text cursor-not-allowed"
           >
             <span>{t('test.beginCertified')}</span>
           </button>

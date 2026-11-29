@@ -1,4 +1,4 @@
-// Read saved progress from the real API; UI fixtures are not a failure fallback.
+// Progress API boundary: fetch real account progress and validate against shared DTO.
 import { request } from './client.js';
 import { progressResponseSchema } from '@typeflow/shared';
 
