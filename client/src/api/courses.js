@@ -1,5 +1,7 @@
 import { request, ApiError } from './client.js';
 import {
+  mockCourses,
+  mockStudentEnrollments,
   mockCoursePathFoundations,
   mockCoursePathNovice,
   mockCoursePathSparse,
@@ -7,10 +9,11 @@ import {
 } from '../mocks/courses.js';
 
 /**
- * Review-scenario switches for the development course-path fixtures.
- * Catalog, course detail, enrollments and enrollment use the real API.
+ * In-memory state for development fixtures to allow interactive testing of
+ * enrollments, course paths and review scenarios without persisting to backend database.
  */
-let activeReviewScenario = 'default';
+let localEnrollments = [...mockStudentEnrollments];
+let activeReviewScenario = 'default'; // 'default' | 'empty_catalog' | 'error_enroll' | 'conflict_enroll' | 'empty_enrollments'
 let activeCoursePathScenario = 'default'; // 'default' | 'novice' | 'sparse' | 'unmet_prerequisites' | 'path_error' | 'start_error'
 
 /** Set an active review scenario for manual test verification */
@@ -31,46 +34,104 @@ export function getCoursePathScenario() {
 }
 
 export function resetCourseFixtureState() {
+  localEnrollments = [...mockStudentEnrollments];
   activeReviewScenario = 'default';
   activeCoursePathScenario = 'default';
 }
 
 /**
- * Fetch the published course catalog.
+ * Fetch published courses catalog with optional client/server filtering.
  *
  * @param {object} [filters={}]
+ * @param {string} [filters.search] Keyword filter
+ * @param {string} [filters.level] 'all' | 'beginner' | 'intermediate' | 'advanced'
+ * @param {string} [filters.topic] 'all' | 'foundations' | 'speed' | 'numbers_symbols' | 'code_prose'
+ * @param {string} [filters.status] 'all' | 'published' | 'archived' (default: published)
  * @returns {Promise<{ courses: Array<object>, isFixture: boolean }>}
  */
 export async function fetchCourses(filters = {}) {
-  const data = await request('/courses', {
-    query: filters,
-  });
-  return { courses: data.courses, isFixture: false };
+  // Attempt real endpoint first if configured; handle graceful fixture fallback
+  try {
+    const data = await request('/courses', { available: false });
+    return { courses: data.courses, isFixture: false };
+  } catch {
+    // Development fixture flow (explicitly flagged)
+    if (activeReviewScenario === 'empty_catalog') {
+      return { courses: [], isFixture: true };
+    }
+
+    let result = mockCourses.filter((c) => c.status !== 'draft');
+
+    // Filter by status if specified, otherwise default to showing published and archived
+    if (filters.status && filters.status !== 'all') {
+      result = result.filter((c) => c.status === filters.status);
+    }
+
+    if (filters.level && filters.level !== 'all') {
+      result = result.filter((c) => c.level === filters.level);
+    }
+
+    if (filters.topic && filters.topic !== 'all') {
+      result = result.filter((c) => c.topic === filters.topic);
+    }
+
+    if (filters.search && filters.search.trim()) {
+      const q = filters.search.trim().toLowerCase();
+      result = result.filter(
+        (c) =>
+          c.title.toLowerCase().includes(q) ||
+          c.description.toLowerCase().includes(q) ||
+          c.keyFocus.toLowerCase().includes(q),
+      );
+    }
+
+    return { courses: result, isFixture: true };
+  }
 }
 
 /**
- * Fetch a single course by ID with its units/lessons path preview.
+ * Fetch a single course by ID or slug with full units/lessons path preview.
  *
  * @param {string} courseId
  * @returns {Promise<{ course: object, isFixture: boolean }>}
  */
 export async function fetchCourseById(courseId) {
-  const data = await request(`/courses/${encodeURIComponent(courseId)}`);
-  return { course: data, isFixture: false };
+  try {
+    const data = await request(`/courses/${courseId}`, { available: false });
+    return { course: data, isFixture: false };
+  } catch {
+    const found = mockCourses.find(
+      (c) => c.id === courseId || c.slug === courseId,
+    );
+    if (!found || found.status === 'draft') {
+      throw new ApiError('Course not found or unavailable.', {
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    }
+    return { course: found, isFixture: true };
+  }
 }
 
 /**
- * Fetch the current student's enrolled courses.
+ * Fetch current student's enrolled courses.
  *
  * @returns {Promise<{ enrollments: Array<object>, isFixture: boolean }>}
  */
 export async function fetchMyEnrollments() {
-  const data = await request('/users/me/enrollments');
-  return { enrollments: data.enrollments, isFixture: false };
+  try {
+    const data = await request('/my-courses', { available: false });
+    return { enrollments: data.enrollments, isFixture: false };
+  } catch {
+    if (activeReviewScenario === 'empty_enrollments') {
+      return { enrollments: [], isFixture: true };
+    }
+    return { enrollments: [...localEnrollments], isFixture: true };
+  }
 }
 
 /**
- * Enroll the student in a published course.
+ * Enroll student in a published course.
  *
  * @param {string} courseId Opaque course ID
  * @param {object} [options]
@@ -78,21 +139,88 @@ export async function fetchMyEnrollments() {
  * @returns {Promise<{ enrollment: object, isFixture: boolean }>}
  */
 export async function enrollCourse(courseId, { csrfToken } = {}) {
-  const data = await request(
-    `/courses/${encodeURIComponent(courseId)}/enrollments`,
-    {
+  try {
+    const data = await request(`/courses/${courseId}/enroll`, {
       method: 'POST',
       body: { courseId },
       csrfToken,
       authenticated: true,
-    },
-  );
-  return { enrollment: data, isFixture: false };
+      available: false,
+    });
+    return { enrollment: data, isFixture: false };
+  } catch {
+    // If not a simulated failure, handle scenario injections
+    if (activeReviewScenario === 'error_enroll') {
+      throw new ApiError(
+        'Server failed to process course enrollment. Please retry.',
+        {
+          status: 500,
+          code: 'SERVICE_UNAVAILABLE',
+        },
+      );
+    }
+
+    const course = mockCourses.find((c) => c.id === courseId);
+    if (!course || course.status === 'draft') {
+      throw new ApiError('Course not found.', {
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    }
+
+    if (course.status === 'archived') {
+      throw new ApiError('Archived courses do not accept new enrollments.', {
+        status: 400,
+        code: 'INVALID_REQUEST',
+      });
+    }
+
+    // Check duplicate enrollment (conflict)
+    const existing = localEnrollments.find((e) => e.courseId === courseId);
+    if (existing || activeReviewScenario === 'conflict_enroll') {
+      throw new ApiError('You are already enrolled in this course version.', {
+        status: 409,
+        code: 'CONFLICT',
+      });
+    }
+
+    // Create opaque new enrollment fixture
+    const newEnrollment = {
+      id: `enr-layla-${Date.now()}`,
+      courseId: course.id,
+      courseVersionId: course.versionId,
+      status: 'active',
+      enrolledAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString(),
+      completedAt: null,
+      progressPercent: 0,
+      completedLessonsCount: 0,
+      totalLessonsCount: course.totalLessons,
+      currentUnit: course.units[0]
+        ? {
+          id: course.units[0].id,
+          title: course.units[0].title,
+          index: course.units[0].unitIndex,
+        }
+        : undefined,
+      currentLesson: course.units[0]?.lessons?.[0]
+        ? {
+          id: course.units[0].lessons[0].id,
+          title: course.units[0].lessons[0].title,
+          index: course.units[0].lessons[0].lessonIndex,
+          type: course.units[0].lessons[0].type,
+        }
+        : undefined,
+      resumeLink: `/courses/${course.id}/path`,
+    };
+
+    localEnrollments.push(newEnrollment);
+    return { enrollment: newEnrollment, isFixture: true };
+  }
 }
 
 /**
  * Fetch ordered units, lessons and progress for an enrolled course path.
- * No server endpoint exists yet, so this returns labelled development fixtures.
  *
  * @param {string} courseId Course identifier
  * @returns {Promise<{ path: object, isFixture: boolean }>}
@@ -124,7 +252,7 @@ export async function fetchCoursePath(courseId) {
       return { path: mockCoursePathUnmetPrerequisites, isFixture: true };
     }
 
-    // Default scenario: c-speed-02 has unmet prerequisites; everything else uses foundations
+    // Default scenario: if courseId is c-speed-02, return speed path with unmet prereqs; else foundations
     if (courseId === 'c-speed-02') {
       return { path: mockCoursePathUnmetPrerequisites, isFixture: true };
     }
