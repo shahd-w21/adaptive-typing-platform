@@ -30,8 +30,10 @@ async function fixture(run) {
   const emails = [];
   let instant = new Date();
   const inbox = [];
-  const app = createApp({ database, clientUrl: config.CLIENT_URL, config, now: () => instant,
-    random: () => 0.1, sendMail: async mail => inbox.push(mail) });
+  const app = createApp({
+    database, clientUrl: config.CLIENT_URL, config, now: () => instant,
+    random: () => 0.1, sendMail: async mail => inbox.push(mail)
+  });
   const agent = request.agent(app);
   async function user(role = 'STUDENT') {
     const email = `${prefix}-${emails.length}@example.test`; emails.push(email);
@@ -295,14 +297,21 @@ test('profile, permissions, password change and account deletion', async () => f
 test('owned practice, atomic retries/concurrency, dashboard and progress', async () => fixture(async ({ agent, user, login, database, app, advance }) => {
   const person = await user();
   const csrf = await login(person);
-  for (const mode of ['placement', 'lesson', 'review', 'timed', 'certified']) {
-    await agent.post('/api/v1/sessions').set('X-CSRF-Token', csrf).send({ mode }).expect(400);
+  const invalidStarts = [
+    { mode: 'bogus' },
+    { mode: 'timed', durationSeconds: 90 },
+    { mode: 'certified', durationSeconds: 180 },
+  ];
+  for (const body of invalidStarts) {
+    await agent.post('/api/v1/sessions').set('X-CSRF-Token', csrf).send(body).expect(400);
   }
   assert.equal(await database.typingSession.count({ where: { userId: person.id } }), 0);
+
   const path = await agent.get('/api/v1/path').expect(200);
   assert.equal(path.body.groups.length, 4);
   const assignments = [];
   for (let index = 0; index < 2; index++) assignments.push((await agent.post('/api/v1/sessions').set('X-CSRF-Token', csrf).send({ mode: 'practice' }).expect(201)).body);
+
   const payload = assignment => ({ events: [...assignment.text].map((char, seq) => ({ seq, type: 'insert', char, t: seq * 200 })), finishTimeMs: (assignment.text.length - 1) * 200 });
   const stranger = await user();
   const strangerAgent = request.agent(app);
