@@ -32,6 +32,7 @@ if (operation === 'test') {
   run(
     [
       '--test',
+      '--test-concurrency=1',
       'server/tests/integration/database.test.js',
       'server/tests/integration/features.test.js',
       'server/tests/integration/session-modes.test.js',
