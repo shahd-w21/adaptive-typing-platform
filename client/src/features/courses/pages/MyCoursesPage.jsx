@@ -112,11 +112,10 @@ export function MyCoursesPage() {
               key={tab.id}
               type="button"
               onClick={() => setFilterTab(tab.id)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-                filterTab === tab.id
-                  ? 'bg-learning-accent text-learning-foreground shadow-sm'
-                  : 'bg-page text-muted border border-border-subtle hover:bg-subtle hover:text-ink'
-              }`}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${filterTab === tab.id
+                ? 'bg-learning-accent text-learning-foreground shadow-sm'
+                : 'bg-page text-muted border border-border-subtle hover:bg-subtle hover:text-ink'
+                }`}
             >
               {tab.label}
             </button>
@@ -154,7 +153,12 @@ export function MyCoursesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filteredEnrollments.map((enr) => {
-            const course = courses.find((c) => c.id === enr.courseId);
+            const course = enr.course || courses.find((c) => c.id === enr.courseId) || {
+              id: enr.courseId,
+              title: enr.courseId,
+              description: '',
+              level: 'beginner',
+            };
             const isFinished = enr.progressPercent >= 100;
             const canResume = typeof enr.resumeLink === 'string'
               && enr.resumeLink.length > 0;

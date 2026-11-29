@@ -1,8 +1,11 @@
-import { ShieldIcon } from '../../components/ui/Icons.jsx';
+// Provides server-assigned timed practice and clearly unavailable certificate issuance.
+import { useState } from 'react';
+import { PlayIcon, ShieldIcon } from '../../components/ui/Icons.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
-export function TestsView() {
+export function TestsView({ onStartTimed }) {
   const { t } = useTranslation();
+  const [duration, setDuration] = useState(1);
 
   return (
     <div className="max-w-220 my-0 mx-auto">
@@ -24,10 +27,6 @@ export function TestsView() {
             {t('test.timedDescription')}
           </p>
 
-          <p role="note" className="mb-5 rounded-control bg-warning-soft p-3 text-sm text-warning-text">
-            {t('test.unavailable')}
-          </p>
-
           <div className="mb-6">
             <span className="text-[13px] font-bold block mb-2">
               {t('test.duration')}
@@ -37,11 +36,14 @@ export function TestsView() {
                 <button
                   key={d}
                   type="button"
-                  disabled
+                  aria-pressed={duration === d}
+                  onClick={() => setDuration(d)}
                   className={[
-                    "min-h-11 flex-1 rounded-control border-2 font-bold",
-                    'border-border-subtle bg-disabled-bg text-disabled-text',
-                  ].filter(Boolean).join(' ')}
+                    'min-h-11 flex-1 rounded-control border-2 font-bold',
+                    duration === d
+                      ? 'border-learning-accent bg-learning-soft text-learning-strong'
+                      : 'border-border-subtle bg-surface text-ink hover:bg-subtle',
+                  ].join(' ')}
                 >
                   {d} {t(d > 1 ? 'test.minutes' : 'test.minute')}
                 </button>
@@ -51,17 +53,17 @@ export function TestsView() {
 
           <button
             type="button"
-            disabled
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-disabled-bg px-6 font-bold text-disabled-text"
+            disabled={!onStartTimed}
+            onClick={() => onStartTimed?.(duration)}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-action-primary px-6 font-bold text-action-foreground shadow-primary transition-colors enabled:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text disabled:shadow-none"
           >
-            <span>{t('test.unavailableAction')}</span>
+            <PlayIcon size={18} aria-hidden="true" />
+            <span>{t('test.startTimed', { duration })}</span>
           </button>
         </div>
 
         {/* Certified Test Card */}
-        <div
-          className="rounded-card border-2 border-learning-accent bg-surface p-4 shadow-card [transition:translate_var(--motion-fast),_box-shadow_var(--motion-fast),_border-color_var(--motion-fast)] sm:p-6"
-        >
+        <div className="rounded-card border-2 border-learning-accent bg-surface p-4 shadow-card [transition:translate_var(--motion-fast),_box-shadow_var(--motion-fast),_border-color_var(--motion-fast)] sm:p-6">
           <div className="text-learning-strong mb-3">
             <ShieldIcon size={32} />
           </div>
@@ -73,15 +75,15 @@ export function TestsView() {
           </p>
 
           <p role="note" className="mb-5 rounded-control bg-warning-soft p-3 text-sm text-warning-text">
-            {t('test.unavailable')}
+            {t('test.certifiedUnavailable')}
           </p>
 
           <button
             type="button"
             disabled
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-disabled-bg px-6 font-bold text-disabled-text"
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-disabled-bg px-6 font-bold text-disabled-text cursor-not-allowed"
           >
-            <span>{t('test.unavailableAction')}</span>
+            <span>{t('test.beginCertified')}</span>
           </button>
         </div>
       </div>
