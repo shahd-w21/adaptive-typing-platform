@@ -308,7 +308,7 @@ test('owned practice, atomic retries/concurrency, dashboard and progress', async
   assert.equal(await database.typingSession.count({ where: { userId: person.id } }), 0);
 
   const path = await agent.get('/api/v1/path').expect(200);
-  assert.equal(path.body.groups.length, 4);
+  assert.equal(path.body.groups.length, 6);
   const assignments = [];
   for (let index = 0; index < 2; index++) assignments.push((await agent.post('/api/v1/sessions').set('X-CSRF-Token', csrf).send({ mode: 'practice' }).expect(201)).body);
 
@@ -364,7 +364,7 @@ test('mastery needs separate evidence across sessions and unlocks prerequisite g
   const person = await user();
   const settings = (await database.settingVersion.findUnique({ where: { id: 'teammate-migration-v1' } })).values;
   const rules = { ...settings, targetWpm: 40, passed: true };
-  const stats = Object.fromEntries([...'asdfjkl;'].map(key => [key, { attempts: 40, errors: 0, totalMs: 4000, timed: 40 }]));
+  const stats = Object.fromEntries([...'asdfjkl'].map(key => [key, { attempts: 40, errors: 0, totalMs: 4000, timed: 40 }]));
   await database.$transaction(async tx => {
     await ensureKeyProgress(tx, person.id);
     const first = await updateKeyProgress(tx, person.id, stats, rules, new Date());
@@ -373,8 +373,8 @@ test('mastery needs separate evidence across sessions and unlocks prerequisite g
   });
   await database.$transaction(async tx => {
     const second = await updateKeyProgress(tx, person.id, stats, rules, new Date());
-    assert.equal(second.mastered.length, 8);
-    assert.deepEqual(second.unlocked.sort(), ['g', 'h']);
+    assert.equal(second.mastered.length, 7);
+    assert.deepEqual(second.unlocked.sort(), [';', 'g', 'h']);
     const top = await tx.keyStat.findUnique({ where: { userId_key: { userId: person.id, key: 'q' } } });
     assert.equal(top.status, 'locked');
   });

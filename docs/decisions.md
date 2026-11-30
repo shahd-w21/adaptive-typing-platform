@@ -159,7 +159,7 @@ Use [DESIGN.md](../DESIGN.md) and its live frame links for the ten main views, s
 | --- | --- |
 | Does the course require training a model? | Before committing to the engine implementation |
 | Actual deadline, marking rubric, required diagrams/prototypes | Before task allocation |
-| Default target WPM, permitted range and final curriculum groups | Before placement/mastery implementation |
+| Default target WPM and permitted range; changes to the accepted starter groups | Before placement/mastery implementation or any curriculum transition |
 | Course details: exact contracts/schema, freshness/reattempt limits, concrete objectives/checkpoints, initial course outlines and any enrollment-migration mapping | Before implementing the corresponding course features; overall model accepted in 0008 |
 | LLM provider/model, budget, timeout and service limits | Before integration; fallback can be built first |
 | Hosting and database/email services | Before deployment design |
@@ -212,3 +212,17 @@ Use one session service for placement, standalone key-group lesson, practice, sp
 Timed tests allow 60, 180 or 300 seconds. Generate enough text for the captured configured speed ceiling plus a 15% margin; timed submissions use the complete selected duration and do not count the unattempted suffix as errors. For BE-04 certified test sessions, use the SRS candidate defaults of 180 seconds, 30 net WPM and 95% raw accuracy. Do not impose a cooldown or attempt cap in this lifecycle. A qualifying result is recorded as passed, but this decision does not create certificates; public name, issuance and certificate-list/PDF policy remain for the certificate task. Learning/mastery effects remain limited to lesson, practice and review; rewards follow the mode-policy map.
 
 These are operational defaults to let BE-04 start and complete the six session modes. They do not approve course enrollment contracts, placement reassessment policy, public certificate issuance, or calibration of the general speed/integrity limits. Existing BE-01/FE-35 review records remain separate from this implementation decision.
+
+<a id="0013"></a>
+## 0013 — Reviewed starter content and generation validation
+
+- Status: Accepted by the project owner
+- Date: 2026-11-30
+- Decision authority: project owner
+- Affected requirements/contracts: SYS-24–27, SYS-42, SYS-51, SYS-63; generation specs, starter key groups and content validation
+
+Adopt the six team-authored starter groups in [content-guide.md](content-guide.md#key-groups): letter-only groups 1–4, followed by separate semicolon and bottom-row punctuation groups 5–6. Keep the approved home-row/top-row word lists and starter blocked list in `server/prisma/content/`. The source/license fields identify this material as team-authored. Updating the seeded groups must preserve existing `KeyStat` evidence and must not rewrite active assignments.
+
+Blocked text matching uses whole tokens after compatibility normalization, diacritic removal and case folding. Apostrophes are removed during normalization; punctuation otherwise separates tokens. A blocked token such as `ass` must not reject innocent substrings such as `class`, `pass` or `lass`.
+
+All session text, including fixed placement/review text and fallback assignments, passes the shared validator before session creation. Fallback first attempts compatible curated words and then constrained drills. If focus items cannot fit, permitted reductions are recorded; locked characters and blocked-content constraints are never relaxed. Persist spec/content/validation versions and relaxations in the session's stored rules without changing the assignment response. The root `content:validate` command must prove schema/reference integrity and a usable fallback for every group before content is activated.

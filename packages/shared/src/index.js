@@ -15,6 +15,7 @@ export * from './user.js';
 export * from './keystroke.js';
 export * from './modeRules.js';
 export * from './settings.js';
+export * from './spec.js';
 export * from './path.js';
 export * from './metrics.js';
 export * from './courses.js';

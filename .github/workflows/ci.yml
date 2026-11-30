@@ -100,6 +100,15 @@ jobs:
         run: npm test
 
       # -----------------------------------------------------------------------
+      # Reviewed content validation
+      # Checks schemas, references, cycles, blocked words and proves a usable
+      # fallback for every active lesson group. Invalid content fails CI before
+      # integration tests or deployment can activate it.
+      # -----------------------------------------------------------------------
+      - name: Validate content
+        run: npm run content:validate
+
+      # -----------------------------------------------------------------------
       # Database integration tests
       # Applies pending Prisma migrations to typeflow_test, then runs the
       # integration suite against it. Requires the postgres service above.

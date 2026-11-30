@@ -50,7 +50,7 @@ The [README](../README.md#every-day) defines the target root-script contract. Fo
 
 The tree below includes future implementation files. Reserved JavaScript files contain only `Coming soon` comments describing their responsibility; they have no exports, implementation or runtime wiring. Existing implementations remain in place. Some planned extractions already have working behavior in other files, so extend/refactor that behavior rather than building a second implementation. Empty `.gitkeep` markers only preserve directories in Git.
 
-Content placeholders (`keygroups.json`, `themes.json` and `wordlists/example.json`) are empty JSON arrays; `blocked-words.txt` is empty. They are not approved curriculum, a working filter or inputs to the current seed. The existing seed continues using `modules/settings/starter.js`. Replace these placeholders with reviewed content and agreed schemas when implementing the importer. JavaScript test/fixture placeholders contain no assertions and do not count as test coverage.
+The reviewed `prisma/content/` bundle contains versioned team-authored key groups, themes, word lists and blocked words. Shared Zod schemas and `generation/content.js` validate records, references, prerequisites and a deterministic fallback for every group. `modules/settings/starter.js` seeds from this validated bundle without rewriting learner key statistics. Run `npm run content:validate` before activating content. Course content remains reserved and is not imported.
 
 The active session module is `src/modules/sessions/`, matching the migrated API implementation. Use it for the single lifecycle across all modes; the earlier `typing/` name refers to the same responsibility, not a second module. Tokens stay in `modules/auth/tokens.js`; auth/role/CSRF checks share `middleware/auth.js`, `HttpError` lives in `middleware/validate.js`, and HTTP error/not-found handling lives in `app.js`. Do not add duplicate placeholders for these responsibilities. Session lifecycle operations stay in the existing `service.js` until a concrete refactor requires splitting. Tests use Node's built-in runner, not Vitest; dedicated database setup/guards already live in root scripts and integration tests.
 
@@ -64,7 +64,8 @@ server/
 │       ├── courses/                # reserved course outlines; not seeded/imported yet
 │       ├── keygroups.json
 │       ├── wordlists/
-│       │   └── example.json        # empty placeholder, not active curriculum
+│       │   ├── home-row.json
+│       │   └── top-row.json
 │       ├── themes.json
 │       └── blocked-words.txt
 ├── src/
@@ -125,6 +126,7 @@ server/
 │   │   │   ├── service.js
 │   │   │   └── recommend.js
 │   │   ├── generation/
+│   │   │   ├── content.js          # load, validate and cache reviewed content
 │   │   │   ├── service.js
 │   │   │   ├── feasibility.js
 │   │   │   ├── validator.js
@@ -657,8 +659,8 @@ Start practice
 | 1. Launch real mode | Current browser flow requests practice; backend accepts all six SRS mode requests. | [router.jsx](../client/src/app/router.jsx): AppRoutes() → launchTyping({ serverPractice: true }) → useTypingSession().controller.startPractice(); [api/sessions.js](../client/src/api/sessions.js): startPracticeSession() |
 | 2. Validate access/input | Require authenticated Student, CSRF and the selected strict mode request shape. | [sessions/routes.js](../server/src/modules/sessions/routes.js): sessionRoutes(), POST handler; [shared/session.js](../packages/shared/src/session.js): startSessionSchema |
 | 3. Read policy/evidence | Load prototype settings; briefly lock user and read active account, target/timezone, key groups and due reviews. | [sessions/service.js](../server/src/modules/sessions/service.js): start(); [stats/service.js](../server/src/modules/stats/service.js): ensureKeyProgress(); [db/transaction.js](../server/src/db/transaction.js): transaction() |
-| 4. Produce text | Build placement/review text or generate fallback text that covers every eligible key and repeats selected exploration/weakness focus. | [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js): keyWeight(), selectPracticeFocus(), generatePracticeText(); [sessions/service.js](../server/src/modules/sessions/service.js): mode-specific assignment text |
-| 5. Capture assignment | Save owner, exact text, mode/version/target/timezone rules, settings reference and expiry. | Sessions service: start() → database.typingSession.create() |
+| 4. Produce and validate text | Build and validate fixed placement/review text, or build a feasible spec and validate curated-word/constrained-drill fallback before creating the session. | [buildSpec.js](../server/src/modules/adaptive/buildSpec.js), [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js), [validator.js](../server/src/modules/generation/validator.js), [sessions/service.js](../server/src/modules/sessions/service.js) |
+| 5. Capture assignment | Save owner, exact text, mode/version/target/timezone rules, generation snapshot, settings reference and expiry. | Sessions service: start() → database.typingSession.create() |
 | 6. Check response | Validate assignment DTO before the page uses it. | [api/client.js](../client/src/api/client.js): request(); [shared/session.js](../packages/shared/src/session.js): sessionAssignmentSchema |
 | 7. Enter typing | Keep the full assignment in the owner-scoped controller; the router navigates to /typing. | [router.jsx](../client/src/app/router.jsx): launchTyping(), AuthenticatedLayout(); [TypingSessionPage.jsx](../client/src/features/typing/pages/TypingSessionPage.jsx): TypingSessionPage() |
 
@@ -759,7 +761,7 @@ Captured events
 | Replayed events → per-key evidence | Attempts, errors and eligible latency samples | [scoring/replay.js](../server/src/modules/scoring/replay.js): replay() |
 | New evidence + old statistics → mastery/unlocks | Captured policy and raw-accuracy gate | [stats/service.js](../server/src/modules/stats/service.js): updateKeyProgress(); [adaptive/mastery.js](../server/src/modules/adaptive/mastery.js): updateKeyEvidence(), eligibleUnlocks() |
 | Saved evidence → next recommendation | Current prototype recommendation rules | [path/recommend.js](../server/src/modules/path/recommend.js): recommendNext() |
-| Eligible keys/evidence → next text | Key weighting and fallback generation | [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js): keyWeight(), generatePracticeText() |
+| Eligible keys/evidence → next text | Build a versioned spec, generate curated text or constrained drills, and validate before assignment | [buildSpec.js](../server/src/modules/adaptive/buildSpec.js), [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js), [validator.js](../server/src/modules/generation/validator.js) |
 
 Pure rules receive explicit state/settings/time/randomness. They do not fetch database settings or call integrations themselves.
 
@@ -780,23 +782,24 @@ Official submission → shared skill update + enrollment progress + reward commi
 
 **Required distinctions:** shared skill evidence vs enrollment progress; placement exemption vs mastery vs completion. Reused evidence must not award XP twice. Existing enrollments stay pinned; archive blocks new enrollments without discarding agreed history/access.
 
-#### Planned text-generation flow
+#### Current fallback text-generation flow
 
 ~~~text
-Approved learning objective
-  → feasible exercise specification
-  → matching validated cache / reviewed LLM-and-fallback policy
-  → validate alphabet, coverage, length and content
-  → persist exact assignment text
+Adaptive focus + eligible keys
+  → feasible, versioned exercise specification
+  → compatible curated words, otherwise constrained drills
+  → validate alphabet, coverage, length, whitespace and blocked tokens
+  → persist exact assignment text and generation metadata
 ~~~
 
-| Boundary | Responsibility | Reserved location — not implemented |
+| Boundary | Responsibility | Current location/status |
 | --- | --- | --- |
-| Orchestration | Choose source; enforce feasibility, cache/version and validation rules. | [generation/service.js](../server/src/modules/generation/service.js), [feasibility.js](../server/src/modules/generation/feasibility.js), [validator.js](../server/src/modules/generation/validator.js), [cache.js](../server/src/modules/generation/cache.js) |
-| External LLM | Server-only provider call, bounded request and untrusted response handling. | [llm/client.js](../server/src/integrations/llm/client.js), [prompts.js](../server/src/integrations/llm/prompts.js), [schemas.js](../server/src/integrations/llm/schemas.js) |
-| Existing fallback | Produce text using eligible keys; integrate with the reviewed source-validation pipeline. | [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js): generatePracticeText() is implemented |
+| Specification and validation | Rebuild impossible focus items with recorded relaxations; validate all assigned exercise text against the effective alphabet and content policy. | [buildSpec.js](../server/src/modules/adaptive/buildSpec.js), [feasibility.js](../server/src/modules/generation/feasibility.js), [validator.js](../server/src/modules/generation/validator.js): implemented |
+| Reviewed content | Load schemas and references, check group graphs and prove a usable deterministic fallback per group. | [content.js](../server/src/modules/generation/content.js), [validate-content.js](../server/src/scripts/validate-content.js): implemented |
+| Fallback | Try compatible reviewed words, then constrained drills; fail closed if neither validates. | [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js): implemented |
+| External LLM and compatible cache | Server-only provider call, bounded request, untrusted response handling and version-aware cache. | [llm/client.js](../server/src/integrations/llm/client.js), [cache.js](../server/src/modules/generation/cache.js): not implemented |
 
-The LLM supplies text only. It cannot award XP, unlock lessons, score sessions or issue certificates. Exact generation/course DTOs and cache policy still require review.
+The LLM supplies text only. It cannot award XP, unlock lessons, score sessions or issue certificates. Stored generation metadata does not change the assignment response contract. Course-specific generation constraints remain future work.
 
 ### 6.11 Other feature flows and integration boundaries
 
