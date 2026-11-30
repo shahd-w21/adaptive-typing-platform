@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { courseSummarySchema } from './courses.js';
+import {
+  courseDetailSchema,
+  coursePathResponseSchema,
+  courseSummarySchema,
+} from './courses.js';
 
 export const enrollmentStatusSchema = z.enum(['active', 'completed', 'paused']);
 
@@ -43,4 +47,10 @@ export const enrollCourseResponseSchema = z.object({
 
 export const enrollCourseRequestSchema = z.object({
   courseId: z.string().min(1),
+});
+
+export const ownedEnrollmentPathResponseSchema = z.object({
+  enrollment: enrollmentSummarySchema,
+  course: courseDetailSchema,
+  path: coursePathResponseSchema,
 });

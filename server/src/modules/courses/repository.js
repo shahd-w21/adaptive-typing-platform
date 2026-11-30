@@ -25,10 +25,16 @@ export function createCourseRepository(database) {
       }
       const where = { versions: { some: versionWhere } };
       if (search) {
-        where.OR = [
-          { slug: { contains: search, mode: 'insensitive' } },
+        where.AND = [
           { versions: { some: versionWhere } },
+          {
+            OR: [
+              { slug: { contains: search, mode: 'insensitive' } },
+              { versions: { some: versionWhere } },
+            ],
+          },
         ];
+        delete where.versions;
       }
       return database.course.findMany({
         where,

@@ -8,21 +8,22 @@ import {
   courseSummarySchema,
   myEnrollmentsResponseSchema,
   enrollmentSummarySchema,
+  ownedEnrollmentPathResponseSchema,
 } from '@typeflow/shared';
 import { createCourseRepository } from './repository.js';
+import {
+  buildEnrollmentPath,
+  normalizeUnits,
+  summarizeEnrollmentProgress,
+} from './path.js';
 import { HttpError } from '../../middleware/validate.js';
 
 const isUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
-/** Read lesson preview data from a captured version, treating malformed absence as empty. */
-function unitsOf(version) {
-  return Array.isArray(version.units) ? version.units : [];
-}
-
 /** Convert persistence rows into the public, validated course summary DTO. */
 function summaryOf(course, version) {
-  const units = unitsOf(version);
-  const lessons = units.flatMap(unit => Array.isArray(unit.lessons) ? unit.lessons : []);
+  const units = normalizeUnits(version);
+  const totalLessons = units.reduce((sum, unit) => sum + unit.lessons.length, 0);
   return courseSummarySchema.parse({
     id: course.id,
     versionId: version.id,
@@ -34,35 +35,17 @@ function summaryOf(course, version) {
     status: version.status === 'archived' ? 'archived' : 'published',
     estimatedHours: version.estimatedHours,
     totalUnits: units.length,
-    totalLessons: lessons.length,
+    totalLessons,
     keyFocus: version.keyFocus,
     prerequisites: version.prerequisites,
     objectives: version.objectives,
   });
 }
 
-/** Select the first unfinished lesson for display; this does not mark progress. */
-function currentLesson(version, completedLessonIds) {
-  const units = unitsOf(version);
-  for (const unit of units) {
-    const lessons = Array.isArray(unit.lessons) ? unit.lessons : [];
-    const lesson = lessons.find(item => !completedLessonIds.includes(item.id));
-    if (lesson) return { unit, lesson };
-  }
-  return null;
-}
-
 /** Build the public enrollment view using only saved lesson completion IDs. */
 function enrollmentOf(enrollment) {
   const version = enrollment.courseVersion;
-  const units = unitsOf(version);
-  const lessons = units.flatMap(unit => Array.isArray(unit.lessons) ? unit.lessons : []);
-  const completedLessonIds = enrollment.completedLessonIds;
-  const completedLessonsCount = lessons.filter(lesson => completedLessonIds.includes(lesson.id)).length;
-  const progressPercent = lessons.length === 0
-    ? 0
-    : Math.floor((completedLessonsCount / lessons.length) * 100);
-  const next = currentLesson(version, completedLessonIds);
+  const summary = summarizeEnrollmentProgress(version, enrollment.completedLessonIds);
 
   return enrollmentSummarySchema.parse({
     id: enrollment.id,
@@ -72,21 +55,21 @@ function enrollmentOf(enrollment) {
     enrolledAt: enrollment.enrolledAt.toISOString(),
     lastActiveAt: enrollment.lastActiveAt.toISOString(),
     completedAt: enrollment.completedAt?.toISOString() ?? null,
-    progressPercent,
-    completedLessonsCount,
-    totalLessonsCount: lessons.length,
+    progressPercent: summary.progressPercent,
+    completedLessonsCount: summary.completedLessonsCount,
+    totalLessonsCount: summary.totalLessonsCount,
     course: summaryOf(enrollment.course, version),
-    ...(next ? {
+    ...(summary.currentUnit && summary.currentLesson ? {
       currentUnit: {
-        id: next.unit.id,
-        title: next.unit.title,
-        index: next.unit.unitIndex,
+        id: summary.currentUnit.id,
+        title: summary.currentUnit.title,
+        index: summary.currentUnit.unitIndex,
       },
       currentLesson: {
-        id: next.lesson.id,
-        title: next.lesson.title,
-        index: next.lesson.lessonIndex,
-        type: next.lesson.type,
+        id: summary.currentLesson.id,
+        title: summary.currentLesson.title,
+        index: summary.currentLesson.lessonIndex,
+        type: summary.currentLesson.type,
       },
     } : {}),
     resumeLink: `/courses/${enrollment.courseId}`,
@@ -121,7 +104,7 @@ export function createCourseService({ database, now = () => new Date() }) {
       if (!version) throw new HttpError(404, 'NOT_FOUND', 'Course not found');
 
       const summary = summaryOf(course, version);
-      return courseDetailSchema.parse({ ...summary, units: unitsOf(version) });
+      return courseDetailSchema.parse({ ...summary, units: normalizeUnits(version) });
     },
 
     /** List the signed-in user's enrollment summaries and captured versions. */
@@ -133,7 +116,10 @@ export function createCourseService({ database, now = () => new Date() }) {
     /** Create or recover one enrollment for the user's selected published version. */
     async enroll(userId, identifier) {
       const course = await repository.findByIdOrSlug(identifier);
-      if (!course) throw new HttpError(404, 'NOT_FOUND', 'Course not found');
+      // Draft-only courses have no published/archived versions and must return 404 to prevent existence leaks.
+      if (!course || course.versions.length === 0) {
+        throw new HttpError(404, 'NOT_FOUND', 'Course not found');
+      }
       const version = course.versions.find(item => item.status === 'published');
       if (!version) throw new HttpError(409, 'COURSE_UNAVAILABLE', 'Course is not open for enrollment');
 
@@ -165,13 +151,18 @@ export function createCourseService({ database, now = () => new Date() }) {
       if (!isUuid(enrollmentId)) throw new HttpError(400, 'INVALID_REQUEST', 'Invalid enrollment identifier');
       const enrollment = await repository.findOwnedEnrollment(userId, enrollmentId);
       if (!enrollment) throw new HttpError(404, 'NOT_FOUND', 'Enrollment not found');
-      return {
+      return ownedEnrollmentPathResponseSchema.parse({
         enrollment: enrollmentOf(enrollment),
-        course: courseDetailSchema.parse({
+        course: {
           ...summaryOf(enrollment.course, enrollment.courseVersion),
-          units: unitsOf(enrollment.courseVersion),
+          units: normalizeUnits(enrollment.courseVersion),
+        },
+        path: buildEnrollmentPath({
+          course: enrollment.course,
+          version: enrollment.courseVersion,
+          enrollment,
         }),
-      };
+      });
     },
   };
 }
