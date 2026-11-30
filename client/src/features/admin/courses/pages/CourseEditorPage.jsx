@@ -3,7 +3,7 @@
  * Supports creating new drafts, editing existing drafts, immutable published inspection,
  * successor draft branching, dirty-state tracking, and stale-edit conflict resolution.
  */
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from '../../../../i18n/useTranslation.js';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../hooks/useAdminCourses.js';
 import { CourseMetadataForm } from '../components/CourseMetadataForm.jsx';
 import { UnitEditor } from '../components/UnitEditor.jsx';
+import { PublishCourseDialog } from '../components/PublishCourseDialog.jsx';
 import { Loading } from '../../../../components/Loading.jsx';
 import { ErrorMessage } from '../../../../components/ErrorMessage.jsx';
 import { Dialog } from '../../../../components/ui/Dialog.jsx';
@@ -23,8 +24,10 @@ import {
   CheckIcon,
   RotateCcwIcon,
   PlusIcon,
+  PlayIcon,
+  ShieldIcon,
 } from '../../../../components/ui/Icons.jsx';
-import { adminCourseDetailSchema } from '@typeflow/shared';
+import { adminCourseDetailSchema, validateCourseGraph } from '@typeflow/shared';
 
 const BLANK_DRAFT = {
   id: '',
@@ -65,9 +68,11 @@ function CourseEditorForm({
   const [saveSuccessNotice, setSaveSuccessNotice] = useState(false);
   const [activeTab, setActiveTab] = useState('metadata'); // 'metadata' | 'units'
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const [showPublishDialog, setShowPublishDialog] = useState(false);
 
   const isDirty = JSON.stringify(formState) !== initialSnapshot;
   const isReadOnly = formState.status === 'published' || formState.status === 'archived';
+  const validation = useMemo(() => validateCourseGraph(formState), [formState]);
 
   const handleMetadataChange = (field, value) => {
     setFormState((prev) => ({
@@ -349,13 +354,32 @@ function CourseEditorForm({
               </button>
 
               {formState.id && (
-                <button
-                  type="button"
-                  onClick={handleArchiveCourse}
-                  className="inline-flex min-h-10 items-center rounded-control border border-border-subtle bg-surface px-3.5 text-[13px] font-bold text-muted transition-colors hover:text-error-text"
-                >
-                  {t('adminCourses.archiveDraft') || 'Archive Draft'}
-                </button>
+                <>
+                  <Link
+                    to={`/admin/courses/${encodeURIComponent(formState.id)}/preview`}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border-control bg-surface px-3.5 text-[13px] font-bold text-ink transition-colors hover:border-action-primary hover:text-action-primary"
+                  >
+                    <PlayIcon size={14} aria-hidden="true" />
+                    <span>{t('adminCourses.previewCourse') || 'Preview Path'}</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPublishDialog(true)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-learning-accent bg-learning-soft px-3.5 text-[13px] font-bold text-learning-strong transition-colors hover:bg-learning-accent hover:text-white"
+                  >
+                    <ShieldIcon size={14} aria-hidden="true" />
+                    <span>{t('adminCourses.publishCourse') || 'Publish'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleArchiveCourse}
+                    className="inline-flex min-h-10 items-center rounded-control border border-border-subtle bg-surface px-3.5 text-[13px] font-bold text-muted transition-colors hover:text-error-text"
+                  >
+                    {t('adminCourses.archiveDraft') || 'Archive Draft'}
+                  </button>
+                </>
               )}
             </>
           )}
@@ -494,8 +518,22 @@ function CourseEditorForm({
           onChange={handleUnitsChange}
           errors={errors}
           readOnly={isReadOnly}
+          validationIssues={validation.issues}
         />
       )}
+
+      {/* Publish Confirmation Dialog (SYS-62, SYS-63) */}
+      <PublishCourseDialog
+        open={showPublishDialog}
+        onClose={() => setShowPublishDialog(false)}
+        course={formState}
+        isDirty={isDirty}
+        onPublished={(publishedCourse) => {
+          setFormState(publishedCourse);
+          setInitialSnapshot(JSON.stringify(publishedCourse));
+          setSaveSuccessNotice(true);
+        }}
+      />
 
       {/* Discard Unsaved Changes Confirm Dialog */}
       <Dialog

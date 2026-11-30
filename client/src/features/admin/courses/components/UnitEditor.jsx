@@ -9,14 +9,23 @@ import {
   RotateCcwIcon as MoveUpIcon,
   ArrowRightIcon as MoveDownIcon,
 } from '../../../../components/ui/Icons.jsx';
+import { LessonEditor } from './LessonEditor.jsx';
 
 export function UnitEditor({
   units = [],
   onChange,
   readOnly = false,
   errors = {},
+  validationIssues = [],
 }) {
   const { t } = useTranslation();
+
+  const allCourseLessons = units.flatMap((unit) =>
+    (unit.lessons || []).map((lesson) => ({
+      id: lesson.id,
+      title: `${unit.title ? `${unit.title} / ` : ''}${lesson.title}`,
+    }))
+  );
 
   const handleAddUnit = () => {
     if (readOnly) return;
@@ -237,25 +246,21 @@ export function UnitEditor({
                     </div>
                   </div>
 
-                  {/* Lessons list summary */}
-                  {unit.lessons && unit.lessons.length > 0 && (
-                    <div className="mt-3 rounded-control bg-subtle/50 p-3">
-                      <div className="mb-1.5 text-[12px] font-bold text-muted">
-                        {t('adminCourses.lessonsInUnit') || 'Drafted Lessons in Unit'}:
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {unit.lessons.map((lesson, lIdx) => (
-                          <span
-                            key={lesson.id || lIdx}
-                            className="inline-flex items-center gap-1 rounded bg-surface px-2 py-0.5 text-[12px] font-medium text-ink shadow-xs"
-                          >
-                            <span className="font-mono text-muted">{lesson.lessonIndex || lIdx + 1}.</span>
-                            <span>{lesson.title}</span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  {/* Lesson Authoring Section */}
+                  <LessonEditor
+                    lessons={unit.lessons || []}
+                    allCourseLessons={allCourseLessons}
+                    readOnly={readOnly}
+                    validationIssues={validationIssues}
+                    onChange={(updatedLessons) => {
+                      const updatedUnits = units.map((u, i) =>
+                        i === index
+                          ? { ...u, lessons: updatedLessons, lessonCount: updatedLessons.length }
+                          : u
+                      );
+                      onChange(updatedUnits);
+                    }}
+                  />
                 </div>
               );
             })}

@@ -40,6 +40,7 @@ import { ForumView } from '../features/forum/ForumView.jsx';
 import { AdminView } from '../features/admin/AdminView.jsx';
 import { AdminCoursesPage } from '../features/admin/courses/pages/AdminCoursesPage.jsx';
 import { CourseEditorPage } from '../features/admin/courses/pages/CourseEditorPage.jsx';
+import { CoursePreviewPage } from '../features/admin/courses/pages/CoursePreviewPage.jsx';
 import { ProfileView } from '../features/profile/ProfileView.jsx';
 import { CourseLibraryPage } from '../features/courses/pages/CourseLibraryPage.jsx';
 import { CourseDetailPage } from '../features/courses/pages/CourseDetailPage.jsx';
@@ -686,6 +687,10 @@ function AppRoutes() {
               <Route
                 path="/admin/courses/:courseId/edit"
                 element={<CourseEditorPage />}
+              />
+              <Route
+                path="/admin/courses/:courseId/preview"
+                element={<CoursePreviewPage />}
               />
             </Route>
             <Route element={<RequireRole role={['student', 'admin']} />}>
