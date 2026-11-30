@@ -17,6 +17,7 @@ import { MyCoursesPage } from '../../src/features/courses/pages/MyCoursesPage.js
 import { CoursePathPage } from '../../src/features/courses/pages/CoursePathPage.jsx';
 import { AdminCoursesPage } from '../../src/features/admin/courses/pages/AdminCoursesPage.jsx';
 import { CourseEditorPage } from '../../src/features/admin/courses/pages/CourseEditorPage.jsx';
+import { CoursePreviewPage } from '../../src/features/admin/courses/pages/CoursePreviewPage.jsx';
 import '../../src/index.css';
 
 const STUDENT_USER = {
@@ -44,7 +45,8 @@ function FixtureNavBar({ currentRole, onToggleRole, activeSession, onSimulateCol
     { label: 'Course Path (FE-12)', path: '/courses/c-foundations-01/path' },
     { label: 'Admin Courses (FE-22)', path: '/admin/courses' },
     { label: 'New Draft (FE-22)', path: '/admin/courses/new' },
-    { label: 'Edit Draft (FE-22)', path: '/admin/courses/c-draft-code-01/edit' },
+    { label: 'Edit Draft (FE-22/27)', path: '/admin/courses/c-draft-code-01/edit' },
+    { label: 'Preview Draft (FE-27)', path: '/admin/courses/c-draft-code-01/preview' },
   ];
 
   return (
@@ -211,6 +213,7 @@ export function CoursesFixtureApp() {
               <Route path="/admin/courses" element={<AdminCoursesPage />} />
               <Route path="/admin/courses/new" element={<CourseEditorPage isNew={true} />} />
               <Route path="/admin/courses/:courseId/edit" element={<CourseEditorPage />} />
+              <Route path="/admin/courses/:courseId/preview" element={<CoursePreviewPage />} />
               <Route
                 path="*"
                 element={
