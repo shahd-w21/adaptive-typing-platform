@@ -71,6 +71,8 @@ export const generationCourseContextSchema = z
   .object({
     versionId: z.string().min(1),
     lessonId: z.string().min(1),
+    topic: z.string().min(1).optional(),
+    tags: z.array(z.string().min(1)).optional(),
   })
   .strict();
 

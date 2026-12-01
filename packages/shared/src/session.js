@@ -12,16 +12,28 @@ export { eventSchema, submissionSchema } from './keystroke.js';
 export { sessionModeSchema, sessionSourceSchema } from './enums.js';
 
 // Empty start bodies preserve the existing practice-client contract.
+export const idSchema = z.uuid();
+
+const courseStartFields = {
+  enrollmentId: idSchema.optional(),
+  lessonId: z.string().min(1).optional(),
+};
+
+function hasPairedCourseContext(value) {
+  return Boolean(value.enrollmentId) === Boolean(value.lessonId);
+}
+
 export const startSessionSchema = z
   .discriminatedUnion('mode', [
-    z.object({ mode: z.literal('practice') }).strict(),
+    z.object({ mode: z.literal('practice'), ...courseStartFields }).strict(),
     z.object({ mode: z.literal('placement') }).strict(),
-    z.object({ mode: z.literal('lesson') }).strict(),
-    z.object({ mode: z.literal('review') }).strict(),
+    z.object({ mode: z.literal('lesson'), ...courseStartFields }).strict(),
+    z.object({ mode: z.literal('review'), ...courseStartFields }).strict(),
     z.object({ mode: z.literal('timed'), durationSeconds: z.union([z.literal(60), z.literal(180), z.literal(300)]) }).strict(),
     z.object({ mode: z.literal('certified') }).strict(),
-  ]).or(z.object({}).strict().transform(() => ({ mode: 'practice' })));
-export const idSchema = z.uuid();
+  ])
+  .refine(hasPairedCourseContext, 'enrollmentId and lessonId must be provided together')
+  .or(z.object({}).strict().transform(() => ({ mode: 'practice' })));
 
 const dateTime = z.iso.datetime();
 

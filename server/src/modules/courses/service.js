@@ -37,6 +37,7 @@ function summaryOf(course, version) {
     totalUnits: units.length,
     totalLessons,
     keyFocus: version.keyFocus,
+    tags: Array.isArray(version.tags) ? version.tags.map(String) : [],
     prerequisites: version.prerequisites,
     objectives: version.objectives,
   });

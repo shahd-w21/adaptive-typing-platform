@@ -1,12 +1,18 @@
 /**
  * Pure prompt builder for bounded server-only LLM exercise generation.
- * Includes only effective spec/course constraints and optional validation feedback;
- * never includes UI locale, user PII, or credentials.
+ * Adapts passage style to spec.difficulty and course topic/tags while including
+ * only effective constraints and optional validation feedback; never UI locale or PII.
  */
 import {
   MIN_FOCUS_KEY_OCCURRENCES,
   MIN_FOCUS_PAIR_OCCURRENCES,
 } from '@typeflow/shared';
+
+const DIFFICULTY_GUIDANCE = Object.freeze({
+  1: 'Style: simple beginner drills and short common words repeating focus keys rhythmically.',
+  2: 'Style: mixed real words and short meaningful phrases.',
+  3: 'Style: natural, cohesive multi-sentence passage or mini-story.',
+});
 
 /**
  * Build system and user prompts from a validated generation specification.
@@ -24,6 +30,7 @@ export function buildGenerationPrompt({ spec, feedback = [] }) {
 
   const lines = [
     `Mode: ${spec.mode}`,
+    DIFFICULTY_GUIDANCE[spec.difficulty] ?? DIFFICULTY_GUIDANCE[1],
     `Allowed characters (JSON): ${JSON.stringify(spec.allowedCharacters ?? [])}`,
     `Use ONLY characters from Allowed characters. No leading/trailing spaces, no double spaces, no newlines.`,
   ];
@@ -43,12 +50,24 @@ export function buildGenerationPrompt({ spec, feedback = [] }) {
       `Focus pairs (each must appear at least ${MIN_FOCUS_PAIR_OCCURRENCES} times): ${spec.focusPairs.join(', ')}`,
     );
   }
-  if (spec.theme) {
-    lines.push(`Theme: ${spec.theme}`);
+  if (spec.themeId ?? spec.theme) {
+    lines.push(`Theme: ${spec.themeId ?? spec.theme}`);
   }
-  if (spec.courseVersionId || spec.lessonId) {
+
+  const courseVersionId = spec.course?.versionId ?? spec.courseVersionId;
+  const lessonId = spec.course?.lessonId ?? spec.lessonId;
+  const courseTopic = spec.course?.topic;
+  const courseTags = spec.course?.tags;
+
+  if (courseTopic) {
+    lines.push(`Subject/Topic: ${courseTopic}`);
+  }
+  if (Array.isArray(courseTags) && courseTags.length > 0) {
+    lines.push(`Course tags: ${courseTags.join(', ')}`);
+  }
+  if (courseVersionId || lessonId) {
     lines.push(
-      `Course constraint context: version=${spec.courseVersionId ?? 'none'}, lesson=${spec.lessonId ?? 'none'}`,
+      `Course constraint context: version=${courseVersionId ?? 'none'}, lesson=${lessonId ?? 'none'}`,
     );
   }
 

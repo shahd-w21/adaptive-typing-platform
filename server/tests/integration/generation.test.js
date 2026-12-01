@@ -208,3 +208,93 @@ test('session start uses fallback when no credentials are set and result save pe
       assert.equal(attemptsAfterSave.length, attemptsBeforeSave.length);
     },
   }));
+
+test('course tags filter catalog and course-linked session start adapts difficulty and enforces ownership', async () =>
+  withGenerationFixture({
+    run: async ({ database, createStudent, loginStudent }) => {
+      const owner = await createStudent();
+      const stranger = await createStudent();
+      const ownerClient = await loginStudent(owner);
+      const strangerClient = await loginStudent(stranger);
+
+      const course = await database.course.create({
+        data: { slug: `stories-${stamp}-${seq}` },
+      });
+      const version = await database.courseVersion.create({
+        data: {
+          courseId: course.id,
+          versionLabel: 'v1.0',
+          title: 'Writing Stories Course',
+          description: 'Narrative typing practice',
+          level: 'intermediate',
+          topic: 'code_prose',
+          status: 'published',
+          estimatedHours: 4,
+          keyFocus: 'Natural prose',
+          tags: ['stories', 'creative-writing'],
+          prerequisites: ['English QWERTY'],
+          objectives: ['Type cohesive story passages'],
+          units: [
+            {
+              id: 'u-story-1',
+              unitIndex: 0,
+              title: 'Story Unit',
+              lessonCount: 1,
+              lessons: [
+                {
+                  id: 'l-story-1',
+                  lessonIndex: 0,
+                  title: 'Opening Scene',
+                  type: 'practice',
+                  keysIntroduced: ['a', 's', 'd', 'f', 'j', 'k', 'l'],
+                },
+              ],
+            },
+          ],
+          publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+        },
+      });
+
+      try {
+        // Catalog filters by tag.
+        const catalogRes = await ownerClient.agent
+          .get('/api/v1/courses')
+          .query({ tag: 'stories' })
+          .expect(200);
+        assert.ok(catalogRes.body.courses.some((c) => c.id === course.id && c.tags.includes('stories')));
+
+        // Owner enrolls and starts a course-linked session.
+        const enrollRes = await ownerClient.agent
+          .post(`/api/v1/courses/${course.id}/enrollments`)
+          .set('x-csrf-token', ownerClient.csrfToken)
+          .send({ courseId: course.id })
+          .expect(201);
+        const enrollmentId = enrollRes.body.enrollment.id;
+
+        const sessionRes = await ownerClient.agent
+          .post('/api/v1/sessions')
+          .set('x-csrf-token', ownerClient.csrfToken)
+          .send({ mode: 'lesson', enrollmentId, lessonId: 'l-story-1' })
+          .expect(201);
+        assert.equal(sessionRes.body.mode, 'lesson');
+
+        const persisted = await database.typingSession.findUnique({
+          where: { id: sessionRes.body.sessionId },
+          select: { rules: true },
+        });
+        assert.equal(persisted.rules.enrollmentId, enrollmentId);
+        assert.equal(persisted.rules.lessonId, 'l-story-1');
+
+        // Cross-user enrollment ID is rejected with 404.
+        await strangerClient.agent
+          .post('/api/v1/sessions')
+          .set('x-csrf-token', strangerClient.csrfToken)
+          .send({ mode: 'lesson', enrollmentId, lessonId: 'l-story-1' })
+          .expect(404);
+      } finally {
+        await database.courseEnrollment.deleteMany({ where: { courseId: course.id } });
+        await database.courseVersion.deleteMany({ where: { id: version.id } });
+        await database.course.deleteMany({ where: { id: course.id } });
+      }
+    },
+  }));

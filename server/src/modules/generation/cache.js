@@ -30,10 +30,12 @@ export function buildGenerationCacheKey(spec) {
         target: spec.length.target,
       }
       : null,
-    theme: spec.theme ?? null,
+    theme: spec.themeId ?? spec.theme ?? null,
     wordListIds: [...(spec.wordListIds ?? [])].sort(),
-    courseVersionId: spec.courseVersionId ?? null,
-    lessonId: spec.lessonId ?? null,
+    courseVersionId: spec.course?.versionId ?? spec.courseVersionId ?? null,
+    lessonId: spec.course?.lessonId ?? spec.lessonId ?? null,
+    courseTopic: spec.course?.topic ?? null,
+    courseTags: [...(spec.course?.tags ?? [])].sort(),
     settingsVersion: spec.settingsVersion ?? '',
     engineVersion: spec.engineVersion ?? '',
     contentVersion: spec.contentVersion ?? '',
@@ -63,12 +65,15 @@ export function createGenerationCache(
      * @param {{blockedWords?: string[]}} [options]
      * @returns {Promise<object|null>} Validated cache entry or null on miss/incompatibility.
      */
-    async lookupValid(spec, { blockedWords = [] } = {}) {
+    async lookupValid(spec, { blockedWords = [], recentText = null } = {}) {
       const cacheKey = buildGenerationCacheKey(spec);
       if (!database?.practiceText) return null;
 
       const entry = await database.practiceText.findUnique({ where: { cacheKey } });
       if (!entry) return null;
+
+      // Avoid serving the exact same passage twice in a row to the same learner.
+      if (recentText && entry.text === recentText) return null;
 
       const currentTime = now();
       if (entry.expiresAt <= currentTime) return null;

@@ -73,14 +73,15 @@ export function createGenerationService({
       wordLists,
       blockedWords = [],
       userId = null,
+      recentText = null,
       relaxations = [],
     }) {
       const cacheKey = buildGenerationCacheKey(spec);
       const attempts = [];
       let attemptNumber = 0;
 
-      // 1. Check compatibility-validated cache first.
-      const hit = await textCache.lookupValid(spec, { blockedWords });
+      // 1. Check compatibility-validated cache first (skipping back-to-back repeat).
+      const hit = await textCache.lookupValid(spec, { blockedWords, recentText });
       if (hit) {
         attemptNumber += 1;
         const recorded = await recordAttempt({

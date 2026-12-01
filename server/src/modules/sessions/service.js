@@ -5,7 +5,8 @@ import { HttpError } from '../../middleware/validate.js';
 import { transaction } from '../../db/transaction.js';
 import { ensureKeyProgress, updateKeyProgress } from '../stats/service.js';
 import { updateKeyEvidence } from '../adaptive/mastery.js';
-import { buildSpec } from '../adaptive/buildSpec.js';
+import { buildLengthWindow, buildSpec } from '../adaptive/buildSpec.js';
+import { computeAdaptiveProfile } from '../adaptive/difficulty.js';
 import { getValidatedContent, validateContentBundle } from '../generation/content.js';
 import { keyWeight, selectPracticeFocus } from '../generation/fallbackGenerator.js';
 import { createGenerationService } from '../generation/service.js';
@@ -141,10 +142,49 @@ export function createSessionService({
           },
           orderBy: [{ nextReviewAt: 'asc' }, { key: 'asc' }],
         });
+        const recentSession = await tx.typingSession.findFirst({
+          where: { userId: user.id },
+          orderBy: { startedAt: 'desc' },
+          select: { text: true },
+        });
+        let courseInfo = null;
+        if (input.enrollmentId && input.lessonId) {
+          const enrollment = await tx.courseEnrollment.findFirst({
+            where: { id: input.enrollmentId, userId: user.id },
+            include: { courseVersion: true },
+          });
+          if (!enrollment) {
+            throw new HttpError(404, 'NOT_FOUND', 'Enrollment not found');
+          }
+          const units = Array.isArray(enrollment.courseVersion.units)
+            ? enrollment.courseVersion.units
+            : [];
+          const lesson = units
+            .flatMap(unit => Array.isArray(unit.lessons) ? unit.lessons : [])
+            .find(item => item.id === input.lessonId);
+          if (!lesson) {
+            throw new HttpError(404, 'NOT_FOUND', 'Lesson not found');
+          }
+          const tags = Array.isArray(enrollment.courseVersion.tags)
+            ? enrollment.courseVersion.tags.map(String)
+            : [];
+          courseInfo = {
+            level: enrollment.courseVersion.level,
+            keysIntroduced: Array.isArray(lesson.keysIntroduced) ? lesson.keysIntroduced.map(String) : [],
+            context: {
+              versionId: enrollment.courseVersionId,
+              lessonId: lesson.id,
+              ...(enrollment.courseVersion.topic ? { topic: enrollment.courseVersion.topic } : {}),
+              ...(tags.length > 0 ? { tags } : {}),
+            },
+          };
+        }
         return {
           allKeys,
           groups,
           dueReviews,
+          recentText: recentSession?.text ?? null,
+          courseInfo,
           placementDone: currentUser.placementDone,
           targetWpm: currentUser.targetWpm,
           timezone: currentUser.timezone,
@@ -163,11 +203,22 @@ export function createSessionService({
         }
         selectedKeys = [...'abcdefghijklmnopqrstuvwxyz'].map(key => ({ key, accuracy: null, avgMs: null, status: 'in_progress' }));
       } else if (input.mode === 'lesson') {
-        const group = startState.groups.find(candidate => [...candidate.keys].some(key =>
-          startState.allKeys.some(row => row.key === key && row.status === 'in_progress')));
-        if (!group) throw new HttpError(503, 'CONTENT_NOT_READY', 'No lesson group is available');
-        selectedKeys = startState.allKeys.filter(row => group.keys.includes(row.key) && row.status === 'in_progress');
-        modeFields = { lessonGroupId: group.id };
+        if (startState.courseInfo) {
+          const scoped = startState.courseInfo.keysIntroduced.length > 0
+            ? startState.allKeys.filter(row => startState.courseInfo.keysIntroduced.includes(row.key))
+            : [];
+          selectedKeys = scoped.length > 0 ? scoped : startState.allKeys;
+          modeFields = {
+            enrollmentId: input.enrollmentId,
+            lessonId: input.lessonId,
+          };
+        } else {
+          const group = startState.groups.find(candidate => [...candidate.keys].some(key =>
+            startState.allKeys.some(row => row.key === key && row.status === 'in_progress')));
+          if (!group) throw new HttpError(503, 'CONTENT_NOT_READY', 'No lesson group is available');
+          selectedKeys = startState.allKeys.filter(row => group.keys.includes(row.key) && row.status === 'in_progress');
+          modeFields = { lessonGroupId: group.id };
+        }
       } else if (input.mode === 'review') {
         if (!startState.dueReviews.length) {
           throw new HttpError(409, 'NO_REVIEWS_DUE', 'There are no mastered keys due for review');
@@ -217,13 +268,19 @@ export function createSessionService({
           ...selectedKeys.map(row => row.key),
           ' ',
         ])];
+        const adaptive = computeAdaptiveProfile({
+          keys: selectedKeys,
+          targetWpm: startState.targetWpm,
+          courseLevel: startState.courseInfo?.level ?? null,
+        });
         const built = buildSpec({
           mode: input.mode,
           allowedCharacters,
           focusKeys: modeFields.focusKeys ?? [],
-          difficulty: 1,
-          length,
+          difficulty: adaptive.difficulty,
+          length: length ?? buildLengthWindow(adaptive.targetLength),
           wordListIds: contentBundle.wordLists.map(list => list.id),
+          course: startState.courseInfo?.context ?? null,
           settingsVersion: settings.id,
           engineVersion: 'teammate-migration-v1',
           contentVersion: contentBundle.version,
@@ -247,6 +304,7 @@ export function createSessionService({
           wordLists: contentBundle.wordLists,
           blockedWords: contentBundle.blockedWords,
           userId: user.id,
+          recentText: startState.recentText,
           relaxations: built.relaxations,
         });
         text = generated.text;

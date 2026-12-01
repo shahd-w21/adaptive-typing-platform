@@ -256,6 +256,7 @@ model CourseVersion {
   status         String             @default("draft")
   estimatedHours Float
   keyFocus       String
+  tags           Json               @default("[]")
   prerequisites  Json
   objectives     Json
   units          Json
