@@ -12,16 +12,17 @@ import { parse } from './middleware/validate.js';
 
 export function createRoutes(deps) {
   const router = Router();
+  const authenticate = createAuthMiddleware(deps);
+  const courses = createCourseService(deps);
+  // Register /users/me/enrollments before /users so userRoutes' CSRF middleware does not intercept GET reads.
+  router.get('/users/me/enrollments', authenticate, requireRole('STUDENT'), async (req, res) => {
+    res.json(await courses.myEnrollments(req.user.id));
+  });
   router.use('/auth', authRoutes(deps));
   router.use('/users', userRoutes(deps));
   router.use('/sessions', sessionRoutes(deps));
   router.use('/certificates', certificateRoutes(deps));
   router.use('/courses', courseRoutes(deps));
-  const authenticate = createAuthMiddleware(deps);
-  const courses = createCourseService(deps);
-  router.get('/users/me/enrollments', authenticate, requireRole('STUDENT'), async (req, res) => {
-    res.json(await courses.myEnrollments(req.user.id));
-  });
   router.get('/enrollments/:id/path', authenticate, requireRole('STUDENT'), async (req, res) => {
     res.json(await courses.ownedPath(req.user.id, parse(idSchema, req.params.id)));
   });

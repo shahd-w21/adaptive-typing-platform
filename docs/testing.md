@@ -46,6 +46,17 @@ Use `.test.js` for JavaScript tests and `.jsx` where a React test renders JSX. C
 | Content validation | Word/group/theme references, allowed alphabet, coverage feasibility, blocked text and cache versions |
 | Performance | SRS workload and reference environment; warm/cold results separately |
 
+<a id="be-05-content-schemas-and-dependable-fallback"></a>
+## BE-05 content schemas and dependable fallback — 30 November 2026
+
+| Check | Evidence / result |
+| --- | --- |
+| Unit tests | Root `npm test` passed all 128 tests, including 13 focused content-pipeline cases for tiny alphabets, impossible focus, pair-length separators, repeated whitespace, whole-token blocking, curated/drill fallback and invalid bundles |
+| Content activation | `npm run content:validate` passed for six starter groups; each received a deterministic usable curated-word or constrained-drill fallback |
+| Session integration | `npm run test:integration` passed all 10 PostgreSQL tests, including validated session metadata, unchanged assignment DTOs, invalid-content failure before session creation and preserved punctuation `KeyStat` evidence |
+| Static/build | `npm run lint`, `npm run build` and `git diff --check` passed. The build reports the existing >500 kB client chunk warning and a `keyStatSchema` shared-export namespace conflict; neither failed the build |
+| Remaining evidence | Remote CI and human curriculum review beyond the user's approval are not established by these local checks. LLM/cache generation remains outside this task |
+
 ## FE-34 typing correctness, retry and input performance — 26 November 2026
 
 **Status: focused implementation checks passed; the local input-to-DOM target was not met.** The current shared/API contract implements practice only. Placement, lesson, review, timed and certified session modes remain rejected at both the client validation boundary and server endpoint; their sample screens are not acceptance evidence for server modes.

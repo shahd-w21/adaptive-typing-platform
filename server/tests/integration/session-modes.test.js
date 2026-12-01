@@ -8,6 +8,7 @@ import { createDatabase } from '../../src/db/prisma.js';
 import { createSessionService } from '../../src/modules/sessions/service.js';
 import { createPathService } from '../../src/modules/path/service.js';
 import { seedStarter } from '../../src/modules/settings/starter.js';
+import { getValidatedContent } from '../../src/modules/generation/content.js';
 import { assertLocalDatabase } from '../../../scripts/database-target.js';
 import { sessionAssignmentSchema } from '@typeflow/shared';
 
@@ -50,6 +51,17 @@ test('practice lifecycle captures policy, fences restart/deadlines, and deduplic
       where: { id: userId },
       data: { targetWpm: 52, timezone: 'America/New_York' },
     });
+    // Existing punctuation evidence must survive the starter reconciliation.
+    // Group 1 is letter-only now, but this learner's semicolon progress stays.
+    await database.keyStat.create({
+      data: { userId, key: ';', status: 'in_progress', attempts: 5 },
+    });
+    await seedStarter(database);
+    const preservedPunctuation = await database.keyStat.findUnique({
+      where: { userId_key: { userId, key: ';' } },
+    });
+    assert.equal(preservedPunctuation.status, 'in_progress');
+    assert.equal(preservedPunctuation.attempts, 5);
     const service = createSessionService({
       database,
       now: () => instant,
@@ -78,6 +90,11 @@ test('practice lifecycle captures policy, fences restart/deadlines, and deduplic
     assert.equal(placementStart.body.mode, 'placement');
     assert.ok([...'abcdefghijklmnopqrstuvwxyz'].every(key => placementStart.body.text.includes(key)));
     assert.equal(placementStart.body.rules.pauseAllowed, false);
+    const placementRecord = await database.typingSession.findUnique({
+      where: { id: placementStart.body.sessionId },
+    });
+    assert.equal(placementRecord.rules.generation.source, 'fixed');
+    assert.equal(placementRecord.rules.generation.validationVersion, 'content-validation-v1');
     const placementSubmission = {
       events: [...placementStart.body.text].map((char, seq) => ({
         seq,
@@ -219,9 +236,36 @@ test('practice lifecycle captures policy, fences restart/deadlines, and deduplic
       assert.ok(firstAssignment.text.includes(key));
     }
     assert.equal(firstRecord.engineVersion, 'teammate-migration-v1');
+    assert.equal(firstRecord.rules.generation.specVersion, 'generation-spec-v1');
+    assert.equal(firstRecord.rules.generation.contentVersion, 'content-v1');
+    assert.equal(firstRecord.rules.generation.validationVersion, 'content-validation-v1');
+    assert.ok(['curated', 'drill'].includes(firstRecord.rules.generation.source));
+    assert.ok(Array.isArray(firstRecord.rules.generation.relaxations));
+    assert.equal('generation' in firstAssignment.rules, false);
     assert.equal(
       firstRecord.expiresAt.getTime() - firstRecord.startedAt.getTime(),
       firstRecord.rules.sessionExpiryMs,
+    );
+
+    const validContent = await getValidatedContent({ refresh: true });
+    const invalidContent = structuredClone(validContent.bundle);
+    invalidContent.keyGroups[1].keys.push('a');
+    const invalidContentService = createSessionService({
+      database,
+      now: () => instant,
+      random: () => 0.1,
+      content: invalidContent,
+    });
+    const sessionsBeforeInvalidStart = await database.typingSession.count({
+      where: { userId },
+    });
+    await assert.rejects(
+      invalidContentService.start(user),
+      error => error.code === 'CONTENT_NOT_READY',
+    );
+    assert.equal(
+      await database.typingSession.count({ where: { userId } }),
+      sessionsBeforeInvalidStart,
     );
 
     assert.deepEqual(
@@ -345,6 +389,10 @@ test('practice lifecycle captures policy, fences restart/deadlines, and deduplic
     sessionAssignmentSchema.parse(reviewStart.body);
     assert.equal(reviewStart.body.mode, 'review');
     assert.deepEqual(reviewStart.body.rules.reviewKeys, ['a']);
+    const reviewRecord = await database.typingSession.findUnique({
+      where: { id: reviewStart.body.sessionId },
+    });
+    assert.equal(reviewRecord.rules.generation.source, 'fixed');
     const reviewSubmission = {
       events: [...reviewStart.body.text].map((char, seq) => ({
         seq,

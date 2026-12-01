@@ -1,7 +1,11 @@
+import dns from 'node:dns';
 import { loadEnvironment } from './config/env.js';
 import { createDatabase } from './db/prisma.js';
 import { createApp } from './app.js';
 import { startLogRetention } from './jobs/purgeKeystrokeLogs.js';
+
+// Prefer IPv4 so outbound LLM fetch calls do not stall on broken IPv6 routes.
+dns.setDefaultResultOrder('ipv4first');
 
 const env = loadEnvironment();
 const database = createDatabase(env.DATABASE_URL);

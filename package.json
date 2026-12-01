@@ -14,6 +14,7 @@
     "lint": "npm run lint --workspace=client && eslint server/src server/tests packages/shared/src scripts eslint.config.js",
     "test": "node --test server/tests/unit/*.test.js client/tests/unit/*.test.js",
     "test:integration": "node scripts/database.js test",
+    "content:validate": "node server/src/scripts/validate-content.js",
     "build": "npm run db:generate && npm run build --workspace=client && node --check server/src/server.js",
     "db:up": "docker compose up -d --wait db mailpit",
     "db:stop": "docker compose stop db mailpit",

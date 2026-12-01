@@ -10,25 +10,33 @@
 export function createCourseRepository(database) {
   return {
     /** List only published or explicitly requested archived snapshots. */
-    async listPublished({ search, level, topic, status = 'all' }) {
+    async listPublished({ search, level, topic, tag, status = 'all' }) {
       const versionWhere = {
         status: status === 'archived' ? 'archived' : 'published',
       };
       if (level && level !== 'all') versionWhere.level = level;
       if (topic && topic !== 'all') versionWhere.topic = topic;
+      if (tag) versionWhere.tags = { array_contains: [tag] };
       if (search) {
         versionWhere.OR = [
           { title: { contains: search, mode: 'insensitive' } },
           { description: { contains: search, mode: 'insensitive' } },
           { keyFocus: { contains: search, mode: 'insensitive' } },
+          { tags: { array_contains: [search.toLowerCase()] } },
         ];
       }
       const where = { versions: { some: versionWhere } };
       if (search) {
-        where.OR = [
-          { slug: { contains: search, mode: 'insensitive' } },
+        where.AND = [
           { versions: { some: versionWhere } },
+          {
+            OR: [
+              { slug: { contains: search, mode: 'insensitive' } },
+              { versions: { some: versionWhere } },
+            ],
+          },
         ];
+        delete where.versions;
       }
       return database.course.findMany({
         where,

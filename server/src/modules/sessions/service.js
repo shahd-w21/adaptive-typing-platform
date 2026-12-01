@@ -1,14 +1,25 @@
-// Owns assignment capture and the atomic result lifecycle for every SRS mode.
+// Owns validated assignment capture and the atomic result lifecycle for every SRS mode.
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError } from '../../middleware/validate.js';
 import { transaction } from '../../db/transaction.js';
 import { ensureKeyProgress, updateKeyProgress } from '../stats/service.js';
 import { updateKeyEvidence } from '../adaptive/mastery.js';
-import { generatePracticeText, keyWeight, selectPracticeFocus } from '../generation/fallbackGenerator.js';
+import { buildLengthWindow, buildSpec } from '../adaptive/buildSpec.js';
+import { computeAdaptiveProfile } from '../adaptive/difficulty.js';
+import { getValidatedContent, validateContentBundle } from '../generation/content.js';
+import { keyWeight, selectPracticeFocus } from '../generation/fallbackGenerator.js';
+import { createGenerationService } from '../generation/service.js';
+import { validateExerciseText } from '../generation/validator.js';
 import { scoreSession, SCORING_VERSION } from '../scoring/scoreSession.js';
 import { rewards } from '../gamification/rules.js';
-import { modePolicyFor, SESSION_MODE_POLICY_VERSION } from '@typeflow/shared';
+import {
+  CONTENT_VALIDATION_VERSION,
+  GENERATION_SPEC_VERSION,
+  LENGTH_TOLERANCE,
+  modePolicyFor,
+  SESSION_MODE_POLICY_VERSION,
+} from '@typeflow/shared';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CERTIFIED_DURATION_MS = 3 * 60 * 1000;
@@ -29,8 +40,74 @@ const policySchema = z.object({
   logRetentionDays: z.number().int().positive(), sessionExpiryMs: z.number().positive(),
 });
 
-/** Creates the shared session lifecycle with injectable time and text randomness. */
-export function createSessionService({ database, now = () => new Date(), random = Math.random }) {
+/**
+ * Resolves the validated content bundle used by generation. Tests may inject a
+ * raw bundle; it is validated with the same rules used at startup so broken
+ * content fails closed before a session is created.
+ */
+async function resolveContent(content) {
+  if (!content) {
+    return getValidatedContent();
+  }
+  if (content.bundle && content.keyGroups && content.groups) {
+    return content;
+  }
+  const validation = validateContentBundle(content);
+  if (!validation.ok) {
+    throw new HttpError(
+      503,
+      'CONTENT_NOT_READY',
+      `Content validation failed: ${validation.errors.map(error => error.message).join('; ')}`,
+    );
+  }
+  return {
+    version: content.version,
+    bundle: content,
+    keyGroups: content.keyGroups,
+    themes: content.themes,
+    wordLists: content.wordLists,
+    blockedWords: content.blockedWords,
+    groups: validation.groups,
+  };
+}
+
+/**
+ * Captures the effective generation contract inside persisted session rules.
+ * The snapshot is intentionally private to storage; the assignment DTO remains
+ * unchanged while later result review can identify its validation policy.
+ */
+function generationMetadata(spec, contentVersion, source, relaxations) {
+  return {
+    specVersion: GENERATION_SPEC_VERSION,
+    contentVersion,
+    validationVersion: CONTENT_VALIDATION_VERSION,
+    source,
+    relaxations,
+    focusKeys: spec.focusKeys,
+    focusPairs: spec.focusPairs,
+    difficulty: spec.difficulty,
+    themeId: spec.themeId,
+    wordListIds: spec.wordListIds,
+    length: spec.length,
+  };
+}
+
+/** Creates the shared session lifecycle with injectable time, randomness and content. */
+export function createSessionService({
+  database,
+  now = () => new Date(),
+  random = Math.random,
+  content = null,
+  config = {},
+  llmClient = null,
+}) {
+  const generationService = createGenerationService({
+    database,
+    config,
+    llmClient: llmClient ?? undefined,
+    now,
+    random,
+  });
   return {
     /**
      * Builds an assignment from current owned state and captures mode rules.
@@ -43,6 +120,7 @@ export function createSessionService({ database, now = () => new Date(), random 
       const settings = await database.settingVersion.findUnique({ where: { id: 'teammate-migration-v1' } });
       const parsed = policySchema.safeParse(settings?.values);
       if (!parsed.success) throw new HttpError(503, 'CONTENT_NOT_READY', 'Run the development seed or review the practice policy');
+      const contentBundle = await resolveContent(content);
       const startState = await transaction(database, async tx => {
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
         const currentUser = await tx.user.findUnique({ where: { id: user.id } });
@@ -64,10 +142,49 @@ export function createSessionService({ database, now = () => new Date(), random 
           },
           orderBy: [{ nextReviewAt: 'asc' }, { key: 'asc' }],
         });
+        const recentSession = await tx.typingSession.findFirst({
+          where: { userId: user.id },
+          orderBy: { startedAt: 'desc' },
+          select: { text: true },
+        });
+        let courseInfo = null;
+        if (input.enrollmentId && input.lessonId) {
+          const enrollment = await tx.courseEnrollment.findFirst({
+            where: { id: input.enrollmentId, userId: user.id },
+            include: { courseVersion: true },
+          });
+          if (!enrollment) {
+            throw new HttpError(404, 'NOT_FOUND', 'Enrollment not found');
+          }
+          const units = Array.isArray(enrollment.courseVersion.units)
+            ? enrollment.courseVersion.units
+            : [];
+          const lesson = units
+            .flatMap(unit => Array.isArray(unit.lessons) ? unit.lessons : [])
+            .find(item => item.id === input.lessonId);
+          if (!lesson) {
+            throw new HttpError(404, 'NOT_FOUND', 'Lesson not found');
+          }
+          const tags = Array.isArray(enrollment.courseVersion.tags)
+            ? enrollment.courseVersion.tags.map(String)
+            : [];
+          courseInfo = {
+            level: enrollment.courseVersion.level,
+            keysIntroduced: Array.isArray(lesson.keysIntroduced) ? lesson.keysIntroduced.map(String) : [],
+            context: {
+              versionId: enrollment.courseVersionId,
+              lessonId: lesson.id,
+              ...(enrollment.courseVersion.topic ? { topic: enrollment.courseVersion.topic } : {}),
+              ...(tags.length > 0 ? { tags } : {}),
+            },
+          };
+        }
         return {
           allKeys,
           groups,
           dueReviews,
+          recentText: recentSession?.text ?? null,
+          courseInfo,
           placementDone: currentUser.placementDone,
           targetWpm: currentUser.targetWpm,
           timezone: currentUser.timezone,
@@ -77,17 +194,31 @@ export function createSessionService({ database, now = () => new Date(), random 
       let modeFields = {};
       let text;
       let durationMs;
+      let generation = null;
+      let sessionSource = 'fallback';
+      let generatedAttempts = [];
       if (input.mode === 'placement') {
         if (startState.placementDone) {
           throw new HttpError(409, 'PLACEMENT_UNAVAILABLE', 'Placement has already been completed');
         }
         selectedKeys = [...'abcdefghijklmnopqrstuvwxyz'].map(key => ({ key, accuracy: null, avgMs: null, status: 'in_progress' }));
       } else if (input.mode === 'lesson') {
-        const group = startState.groups.find(candidate => [...candidate.keys].some(key =>
-          startState.allKeys.some(row => row.key === key && row.status === 'in_progress')));
-        if (!group) throw new HttpError(503, 'CONTENT_NOT_READY', 'No lesson group is available');
-        selectedKeys = startState.allKeys.filter(row => group.keys.includes(row.key) && row.status === 'in_progress');
-        modeFields = { lessonGroupId: group.id };
+        if (startState.courseInfo) {
+          const scoped = startState.courseInfo.keysIntroduced.length > 0
+            ? startState.allKeys.filter(row => startState.courseInfo.keysIntroduced.includes(row.key))
+            : [];
+          selectedKeys = scoped.length > 0 ? scoped : startState.allKeys;
+          modeFields = {
+            enrollmentId: input.enrollmentId,
+            lessonId: input.lessonId,
+          };
+        } else {
+          const group = startState.groups.find(candidate => [...candidate.keys].some(key =>
+            startState.allKeys.some(row => row.key === key && row.status === 'in_progress')));
+          if (!group) throw new HttpError(503, 'CONTENT_NOT_READY', 'No lesson group is available');
+          selectedKeys = startState.allKeys.filter(row => group.keys.includes(row.key) && row.status === 'in_progress');
+          modeFields = { lessonGroupId: group.id };
+        }
       } else if (input.mode === 'review') {
         if (!startState.dueReviews.length) {
           throw new HttpError(409, 'NO_REVIEWS_DUE', 'There are no mastered keys due for review');
@@ -123,17 +254,114 @@ export function createSessionService({ database, now = () => new Date(), random 
         const requiredChars = durationMs
           ? Math.ceil((durationMs / 60_000) * parsed.data.maxWpm * 5 * TIMED_TEXT_MARGIN)
           : undefined;
-        const wordCount = requiredChars
-          ? Math.ceil((requiredChars + 1) / 4)
+        // Timed passages must reach the duration-derived minimum, so the window
+        // is asymmetric: no downward tolerance and a small upward margin.
+        const length = requiredChars
+          ? {
+            target: requiredChars,
+            min: requiredChars,
+            max: Math.ceil(requiredChars * (1 + LENGTH_TOLERANCE)),
+            tolerance: LENGTH_TOLERANCE,
+          }
           : undefined;
-        text = generatePracticeText(
-          selectedKeys.map(row => ({
+        const allowedCharacters = [...new Set([
+          ...selectedKeys.map(row => row.key),
+          ' ',
+        ])];
+        const adaptive = computeAdaptiveProfile({
+          keys: selectedKeys,
+          targetWpm: startState.targetWpm,
+          courseLevel: startState.courseInfo?.level ?? null,
+        });
+        const built = buildSpec({
+          mode: input.mode,
+          allowedCharacters,
+          focusKeys: modeFields.focusKeys ?? [],
+          difficulty: adaptive.difficulty,
+          length: length ?? buildLengthWindow(adaptive.targetLength),
+          wordListIds: contentBundle.wordLists.map(list => list.id),
+          course: startState.courseInfo?.context ?? null,
+          settingsVersion: settings.id,
+          engineVersion: 'teammate-migration-v1',
+          contentVersion: contentBundle.version,
+          validationVersion: CONTENT_VALIDATION_VERSION,
+          themes: contentBundle.themes,
+          wordLists: contentBundle.wordLists,
+        });
+        if (!built.ok) {
+          throw new HttpError(
+            503,
+            'CONTENT_NOT_READY',
+            `Generation specification is not feasible: ${built.errors.map(error => error.message).join('; ')}`,
+          );
+        }
+        const generated = await generationService.generateForSpec({
+          spec: built.spec,
+          keys: selectedKeys.map(row => ({
             key: row.key,
             weight: keyWeight(row, startState.targetWpm),
           })),
-          random,
-          wordCount,
-          { focusKeys: modeFields.focusKeys ?? [] },
+          wordLists: contentBundle.wordLists,
+          blockedWords: contentBundle.blockedWords,
+          userId: user.id,
+          recentText: startState.recentText,
+          relaxations: built.relaxations,
+        });
+        text = generated.text;
+        sessionSource = generated.source;
+        generatedAttempts = generated.attempts;
+        generation = generationMetadata(
+          built.spec,
+          contentBundle.version,
+          generated.strategy,
+          generated.relaxations,
+        );
+      }
+      if (input.mode === 'placement' || input.mode === 'review') {
+        const fixedTextLength = [...text].length;
+        const built = buildSpec({
+          mode: input.mode,
+          allowedCharacters: [...new Set([
+            ...selectedKeys.map(row => row.key),
+            ' ',
+          ])],
+          focusKeys: input.mode === 'review' ? modeFields.reviewKeys : [],
+          difficulty: 1,
+          length: {
+            target: fixedTextLength,
+            min: fixedTextLength,
+            max: fixedTextLength,
+            tolerance: 0,
+          },
+          settingsVersion: settings.id,
+          engineVersion: 'teammate-migration-v1',
+          contentVersion: contentBundle.version,
+          validationVersion: CONTENT_VALIDATION_VERSION,
+        });
+        if (!built.ok) {
+          throw new HttpError(
+            503,
+            'CONTENT_NOT_READY',
+            `Generation specification is not feasible: ${built.errors.map(error => error.message).join('; ')}`,
+          );
+        }
+        const validation = validateExerciseText(
+          text,
+          built.spec,
+          { blockedWords: contentBundle.blockedWords },
+        );
+        if (!validation.ok) {
+          throw new HttpError(
+            503,
+            'CONTENT_NOT_READY',
+            `Assigned text failed validation: ${validation.errors.map(error => error.message).join('; ')}`,
+          );
+        }
+        generation = generationMetadata(
+          built.spec,
+          contentBundle.version,
+          'fixed',
+          built.relaxations,
         );
       }
       const rules = {
@@ -145,10 +373,12 @@ export function createSessionService({ database, now = () => new Date(), random 
         maxKeystrokes: durationMs ? MAX_SESSION_KEYSTROKES : parsed.data.maxKeystrokes,
         ...(durationMs ? { durationMs } : {}),
         ...modeFields,
+        ...(generation ? { generation } : {}),
       };
       const startedAt = now();
-      const session = await database.typingSession.create({ data: { userId: user.id, mode: input.mode, text, rules, settingsId: settings.id, startedAt,
+      const session = await database.typingSession.create({ data: { userId: user.id, mode: input.mode, text, source: sessionSource, rules, settingsId: settings.id, startedAt,
         expiresAt: new Date(startedAt.getTime() + rules.sessionExpiryMs) } });
+      await generationService.attachSessionAttempts(generatedAttempts, session.id);
       return { sessionId: session.id, mode: session.mode, text, source: session.source, issuedAt: session.startedAt, expiresAt: session.expiresAt,
         rules: {
           modePolicyVersion: SESSION_MODE_POLICY_VERSION,

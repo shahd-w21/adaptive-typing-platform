@@ -56,7 +56,7 @@ The active server is `server/src/server.js`. Preserve the migrated feature servi
 | Atomic save, identical retries, conflicting-retry rejection and concurrency protection | Apply the same guarantees to course progress, badges and certificates | BE-14, BE-18, BE-20 |
 | Per-key evidence, mastery and prerequisite unlocking | Pair statistics, difficulty progression, placement and reviews | BE-06, BE-07, BE-08 |
 | Student course catalog, detail, enrollment and owned snapshot endpoints | Course authoring, session-linked lesson progress, objective/checkpoint evaluation and reviewed content | BE-11 through BE-15 |
-| Constrained local fallback | Complete validation, curated content, cache and LLM integration | BE-05, BE-16 |
+| Validated constrained fallback and reviewed starter content | Version-aware cache and LLM integration | BE-05, BE-16 |
 | Basic dashboard/progress, XP, levels, goals and streak calculations | Approved final policies, badges, reporting and UI connections | FE-06, FE-11, FE-16, BE-18, BE-22 |
 | Raw-log expiry cleanup at startup and hourly | Durable generation/job coordination, catch-up and safe failure diagnostics | BE-17 |
 | Admin protection, admin check endpoint and last-active-admin safeguard | Actual user/content/settings/analytics/moderation workflows | BE-19, BE-21, BE-22 |
@@ -92,12 +92,12 @@ These areas have reserved paths or supporting concepts; comment-only files suppl
 - Admin course authoring, preview, validation, publication, versioning and archival.
 - Dev 4 review of the implemented course/enrollment contract and version uniqueness choice; lesson-progress schemas remain draft.
 - Placement, targeted entry checks, complete adaptive difficulty, pair statistics and spaced reviews.
-- Full generation validation, curated content, LLM integration and compatible cache.
+- LLM integration and compatible generation cache; validated fallback and reviewed starter content are implemented by BE-05.
 - Timed and certified session modes.
 - Certificate eligibility, PDF generation, verification and revocation.
 - Forum backend workflows and moderation, badge awards, and complete administration.
 - Course catalog/enrollment client wiring is connected; other frontend transport, routing/providers and guard work remains.
-- Simulation, content-validation commands and executable browser-test infrastructure.
+- Simulation and broader executable browser acceptance infrastructure.
 
 Course model approval does not mean course implementation is finished. One shared skill profile/session engine must support separate course enrollments and progress. Course completion remains distinct from a performance certificate.
 
@@ -108,13 +108,14 @@ Course model approval does not mean course implementation is finished. One share
 | Latest frontend lint and production build passed | Preserve that baseline; rerun after implementation changes |
 | Earlier setup/backend run: 17 tests passed after environment fixes | Historical evidence for that run, not a new result from this plan |
 | Earlier database verification: five integration tests passed | Preserve covered migration behaviors and expand cases for new work |
+| BE-05 local verification: 128 unit tests, 10 guarded PostgreSQL integration tests, content validation, lint and build passed | See [BE-05 evidence](testing.md#be-05-content-schemas-and-dependable-fallback); remote CI remains unverified |
 | Fresh-clone onboarding and latest remote CI pass are not established | Verify them explicitly; local checks cannot establish remote CI status |
 | Browser journeys, courses, deployment and accessibility/performance acceptance are not established | Keep these as planned acceptance work |
 | Last recorded audit: four high-severity Prisma-tooling findings | Review actual locked versions and remediation before release |
 
-The development guide records earlier test snapshots with different counts. Do not add those counts together or present them as one current full-product test run. This documentation task does not rerun the application or database tests.
+The development guide records earlier test snapshots with different counts. Do not add those counts together or present them as one current full-product test run. BE-05 checks are scoped to this task and do not establish full-product acceptance.
 
-**Curriculum issue to resolve:** `server/src/modules/settings/starter.js` currently seeds punctuation including `; , . /`. Reconcile that with the SRS introductory alphabet before adopting the starter curriculum as final. Preserve existing assignments, results and learner history; changing content is a reviewed transition, not permission to reset progress.
+The BE-05 starter groups separate punctuation from the letter groups as recorded in [decision 0013](decisions.md#0013). Seed updates preserve existing learner key evidence and do not rewrite assigned text. Future curriculum changes still require review and a safe transition.
 
 Some status documents describe an earlier phase. This section is the consolidated planning baseline. Preserve `docs/context/current-state.md`, `DESIGN.md` and teammate-owned documentation until their separately coordinated integration.
 
@@ -1685,6 +1686,7 @@ Backend primary estimates total 74 developer-days: Dev 1 has 17, Dev 2 has 18, D
 
 #### BE-05 — Implement content schemas, validator and dependable fallback
 
+- **Status:** Implemented and locally verified 30 November 2026; see [test evidence](testing.md#be-05-content-schemas-and-dependable-fallback).
 - **Owner:** Dev 3
 - **Reviewer:** Dev 2
 - **Estimate:** 4 d
@@ -1710,7 +1712,7 @@ Backend primary estimates total 74 developer-days: Dev 1 has 17, Dev 2 has 18, D
 
 - Tiny alphabets/impossible pairs/blocked content/coverage cases pass
 - Each active lesson/group has a usable validated fallback without locked characters
-- Invalid content prevents activation. Add a real root `content:validate` script only when implemented.
+- Invalid content prevents activation; root `npm run content:validate` validates the bundle and fallback for every starter group.
 - The starter alphabet is reconciled with the approved curriculum without resetting existing learner records or silently changing assignments.
 
 **Contract/schema note:** content/spec/validation versions and optional source records.
