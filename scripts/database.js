@@ -37,6 +37,7 @@ if (operation === 'test') {
       'server/tests/integration/features.test.js',
       'server/tests/integration/session-modes.test.js',
       'server/tests/integration/course-enrollment.test.js',
+      'server/tests/integration/generation.test.js',
     ],
     root,
   );

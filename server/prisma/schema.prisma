@@ -288,3 +288,44 @@ model CourseEnrollment {
   @@index([userId, enrolledAt])
   @@index([courseId, courseVersionId])
 }
+
+// Compatible cached exercise texts validated against explicit spec, content, and rule versions.
+model PracticeText {
+  id                String   @id @default(uuid()) @db.Uuid
+  cacheKey          String   @unique
+  text              String
+  source            String
+  specVersion       String
+  contentVersion    String
+  validationVersion String
+  settingsVersion   String
+  cacheVersion      String
+  spec              Json
+  relaxations       Json
+  expiresAt         DateTime
+  createdAt         DateTime @default(now())
+  lastUsedAt        DateTime @default(now())
+
+  @@index([expiresAt])
+  @@index([contentVersion, validationVersion, settingsVersion])
+}
+
+// Bounded generation outcomes and permitted relaxations without storing credentials or PII.
+model GenerationAttempt {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String?  @db.Uuid
+  sessionId     String?  @db.Uuid
+  cacheKey      String
+  provider      String
+  model         String?
+  attemptNumber Int      @default(1)
+  outcome       String
+  durationMs    Int
+  errorCode     String?
+  relaxations   Json
+  createdAt     DateTime @default(now())
+
+  @@index([cacheKey, createdAt])
+  @@index([userId, createdAt])
+  @@index([outcome, createdAt])
+}

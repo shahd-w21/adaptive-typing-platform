@@ -13,7 +13,7 @@ export const sessionModeSchema = z.enum([
   'timed',
   'certified',
 ]);
-export const sessionSourceSchema = z.literal('fallback');
+export const sessionSourceSchema = z.enum(['cache', 'llm', 'fallback']);
 export const sessionStatusSchema = z.enum(['created', 'completed', 'abandoned']);
 export const keyProgressStatusSchema = z.enum([
   'locked',

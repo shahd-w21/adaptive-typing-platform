@@ -7,7 +7,8 @@ import { ensureKeyProgress, updateKeyProgress } from '../stats/service.js';
 import { updateKeyEvidence } from '../adaptive/mastery.js';
 import { buildSpec } from '../adaptive/buildSpec.js';
 import { getValidatedContent, validateContentBundle } from '../generation/content.js';
-import { generateFallback, keyWeight, selectPracticeFocus } from '../generation/fallbackGenerator.js';
+import { keyWeight, selectPracticeFocus } from '../generation/fallbackGenerator.js';
+import { createGenerationService } from '../generation/service.js';
 import { validateExerciseText } from '../generation/validator.js';
 import { scoreSession, SCORING_VERSION } from '../scoring/scoreSession.js';
 import { rewards } from '../gamification/rules.js';
@@ -96,7 +97,16 @@ export function createSessionService({
   now = () => new Date(),
   random = Math.random,
   content = null,
+  config = {},
+  llmClient = null,
 }) {
+  const generationService = createGenerationService({
+    database,
+    config,
+    llmClient: llmClient ?? undefined,
+    now,
+    random,
+  });
   return {
     /**
      * Builds an assignment from current owned state and captures mode rules.
@@ -145,6 +155,8 @@ export function createSessionService({
       let text;
       let durationMs;
       let generation = null;
+      let sessionSource = 'fallback';
+      let generatedAttempts = [];
       if (input.mode === 'placement') {
         if (startState.placementDone) {
           throw new HttpError(409, 'PLACEMENT_UNAVAILABLE', 'Placement has already been completed');
@@ -226,38 +238,25 @@ export function createSessionService({
             `Generation specification is not feasible: ${built.errors.map(error => error.message).join('; ')}`,
           );
         }
-        let fallback;
-        try {
-          fallback = generateFallback(built.spec, {
-            keys: selectedKeys.map(row => ({
-              key: row.key,
-              weight: keyWeight(row, startState.targetWpm),
-            })),
-            wordLists: contentBundle.wordLists,
-            blockedWords: contentBundle.blockedWords,
-            random,
-          });
-        } catch (error) {
-          throw new HttpError(503, 'CONTENT_NOT_READY', error.message);
-        }
-        const validation = validateExerciseText(
-          fallback.text,
-          built.spec,
-          { blockedWords: contentBundle.blockedWords },
-        );
-        if (!validation.ok) {
-          throw new HttpError(
-            503,
-            'CONTENT_NOT_READY',
-            `Fallback text failed validation: ${validation.errors.map(error => error.message).join('; ')}`,
-          );
-        }
-        text = fallback.text;
+        const generated = await generationService.generateForSpec({
+          spec: built.spec,
+          keys: selectedKeys.map(row => ({
+            key: row.key,
+            weight: keyWeight(row, startState.targetWpm),
+          })),
+          wordLists: contentBundle.wordLists,
+          blockedWords: contentBundle.blockedWords,
+          userId: user.id,
+          relaxations: built.relaxations,
+        });
+        text = generated.text;
+        sessionSource = generated.source;
+        generatedAttempts = generated.attempts;
         generation = generationMetadata(
           built.spec,
           contentBundle.version,
-          fallback.strategy,
-          [...built.relaxations, ...fallback.relaxations],
+          generated.strategy,
+          generated.relaxations,
         );
       }
       if (input.mode === 'placement' || input.mode === 'review') {
@@ -319,8 +318,9 @@ export function createSessionService({
         ...(generation ? { generation } : {}),
       };
       const startedAt = now();
-      const session = await database.typingSession.create({ data: { userId: user.id, mode: input.mode, text, rules, settingsId: settings.id, startedAt,
+      const session = await database.typingSession.create({ data: { userId: user.id, mode: input.mode, text, source: sessionSource, rules, settingsId: settings.id, startedAt,
         expiresAt: new Date(startedAt.getTime() + rules.sessionExpiryMs) } });
+      await generationService.attachSessionAttempts(generatedAttempts, session.id);
       return { sessionId: session.id, mode: session.mode, text, source: session.source, issuedAt: session.startedAt, expiresAt: session.expiresAt,
         rules: {
           modePolicyVersion: SESSION_MODE_POLICY_VERSION,

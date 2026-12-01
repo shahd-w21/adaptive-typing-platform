@@ -27,6 +27,15 @@ export function parseEnvironment(input) {
     SMTP_USER: z.string().default(''),
     SMTP_PASSWORD: z.string().default(''),
     MAIL_FROM: z.string().min(1).default('TypeFlow <no-reply@typeflow.local>'),
+    LLM_PROVIDER: z.enum(['none', 'openai', 'gemini']).default('none'),
+    LLM_API_KEY: z.string().default(''),
+    LLM_MODEL: z.string().default(''),
+    LLM_BASE_URL: z
+      .string()
+      .default('')
+      .refine(value => value === '' || hasProtocol(value, ['http:', 'https:'])),
+    LLM_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(4000),
+    LLM_TOTAL_BUDGET_MS: z.coerce.number().int().min(500).max(60000).default(7000),
   });
   const result = schema.safeParse(input);
   if (!result.success) {
