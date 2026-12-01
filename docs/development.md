@@ -135,6 +135,10 @@ Forum discovery also includes live title/discussion-text search, category and ac
 
 Every forum flow uses a **development fixture**, not a real API. Vite development loads a disposable adapter for the current account/view; changes disappear when leaving the screen or reloading. Production reports `FEATURE_UNAVAILABLE` without making forum requests. The page owns its fixture notice, replacing the generic route notice for this screen. No Prisma, backend, public reading or browser moderation policy is changed. See the [draft fixture DTO boundary](api-contract.md#fe-08-forum-development-fixture-boundary) and [FE-08 verification](testing.md#fe-08-forum-browser-checks). Real API/schema/access agreement and Dev 5/Dev 4 demonstration remain integration gates.
 
+### FE-35 course frontend & backend handoff
+
+Course discovery (`FE-07`), resumable course paths (`FE-12`), admin draft/unit management (`FE-22`), and lesson authoring/validation/preview/publication (`FE-27`) are implemented on the frontend and verified against shared Zod contracts (`packages/shared/src/courses.js`) and in-memory development fixtures (`client/src/api/courses.js`, `client/src/api/adminCourses.js`, `client/src/mocks/courses.js`). Real PostgreSQL course models, enrollment uniqueness constraints, and session integration remain backend work (`BE-11`, `BE-12`, `BE-14`, `BE-15`) on the `Server` branch. See [course contract freeze](api-contract.md#fe-35-course-frontend-contract-freeze--backend-handoff-sys-5764) and [course acceptance tests](testing.md#fe-35-course-library-path--authoring-acceptance-suites).
+
 ## GitHub CI
 
 [The CI workflow](../.github/workflows/ci.yml) uses Ubuntu 24.04 and the Node.js version in `.nvmrc`. It installs all workspaces from the root lockfile, generates Prisma, runs lint, unit tests and PostgreSQL integration tests, then builds the client and checks server entry syntax. It supplies an ephemeral `typeflow_test` database and CI-only configuration; integration tests inject a mail sink. Failed steps stop later checks.
