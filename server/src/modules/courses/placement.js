@@ -5,66 +5,33 @@
  * - Lessons qualifying for exemption receive status 'placement-exempt' (distinct from 'completed').
  * - Placement alone NEVER completes a course or awards performance certificates (SYS-60, SYS-64).
  * - Enrolls returning students in new courses by transferring compatible evidence without resetting skill.
- * - Identifies missing prerequisite skills and recommends targeted entry checks for gaps.
+ * - Identifies missing, weak, or stale prerequisite skills and recommends targeted entry checks for gaps.
  */
+
+import {
+  evaluateAuditableExemption,
+  assessLessonSkillEvidence,
+  resolveLessonAlphabet,
+} from './progress.js';
 
 /**
  * Evaluates whether a course lesson qualifies for placement exemption based on learner skill evidence.
  * Strict boundary: checkpoint lessons can never be exempt from placement alone (SYS-60, SYS-64).
  *
  * @param {Object} lesson Course lesson definition.
- * @param {Object} userSkillProfile User's shared skill profile with key evidence.
- * @returns {{ exempt: boolean, reason: string, status: string }}
+ * @param {Object} [userSkillProfile={}] User's shared skill profile with key evidence.
+ * @param {Object} [options={}] Evaluation options (`now`, `maxEvidenceAgeMs`, `minAccuracy`, `targetWpm`).
+ * @returns {{ exempt: boolean, reason: string, status: string, reasonCode: string, evidenceStatus: string, exemptionPolicy: Object|null }}
  */
-export function evaluateLessonExemption(lesson, userSkillProfile = {}) {
-  // Checkpoints, final tests, and assessments can never be exempt from placement (SYS-60, SYS-64)
-  if (lesson.type === 'checkpoint' || lesson.type === 'review') {
-    return {
-      exempt: false,
-      reason: 'Assessment checkpoints require verified live completion.',
-      status: 'locked',
-    };
-  }
-
-  const keysIntroduced = lesson.keysIntroduced ?? [];
-  if (!keysIntroduced.length) {
-    return {
-      exempt: false,
-      reason: 'Lesson introduces no specific key group.',
-      status: 'available',
-    };
-  }
-
-  const userKeys = userSkillProfile.keys ?? [];
-  const keyMap = new Map(userKeys.map((k) => [k.key, k]));
-
-  // Check if every introduced key has qualifying prior evidence
-  const allKeysQualified = keysIntroduced.every((char) => {
-    const keyRecord = keyMap.get(char);
-    if (!keyRecord) return false;
-
-    // Mastered key or key with sufficient diagnostic evidence
-    if (keyRecord.status === 'mastered') return true;
-    if (keyRecord.status === 'in_progress') {
-      const attempts = keyRecord.attempts ?? 0;
-      const accuracy = keyRecord.accuracy ?? 0;
-      return attempts >= 3 && accuracy >= 95;
-    }
-    return false;
-  });
-
-  if (allKeysQualified) {
-    return {
-      exempt: true,
-      reason: 'Exempt based on placement diagnostic (verified competence without unearned rewards)',
-      status: 'placement-exempt',
-    };
-  }
-
+export function evaluateLessonExemption(lesson, userSkillProfile = {}, options = {}) {
+  const result = evaluateAuditableExemption(lesson, userSkillProfile, options);
   return {
-    exempt: false,
-    reason: 'Prerequisites met; lesson ready to start.',
-    status: 'available',
+    exempt: result.exempt,
+    reason: result.reason,
+    status: result.status,
+    reasonCode: result.reasonCode,
+    evidenceStatus: result.evidenceStatus,
+    exemptionPolicy: result.exemptionPolicy,
   };
 }
 
@@ -194,8 +161,15 @@ export function transferSkillToEnrollment({
   course,
   userSkillProfile = {},
   enrollment = {},
+  options = {},
 }) {
   const units = course.units ?? [];
+  const completedSet = new Set(enrollment.completedLessonIds ?? []);
+  const inProgressSet = new Set(enrollment.inProgressLessonIds ?? []);
+  const provenanceByLesson = new Map(
+    (enrollment.objectiveProgress ?? []).map((item) => [item.lessonId, item]),
+  );
+
   let totalLessonsCount = 0;
   let completedLessonsCount = 0;
   let placementExemptionsCount = 0;
@@ -204,10 +178,12 @@ export function transferSkillToEnrollment({
   const mappedUnits = units.map((unit, uIdx) => {
     const lessons = unit.lessons ?? [];
     let unitCompletedCount = 0;
+    let unitInProgressCount = 0;
 
     const mappedLessons = lessons.map((lesson, lIdx) => {
       totalLessonsCount++;
-      const isAlreadyCompleted = enrollment.completedLessonIds?.includes(lesson.id);
+      const isAlreadyCompleted = completedSet.has(lesson.id);
+      const priorObjective = provenanceByLesson.get(lesson.id);
 
       if (isAlreadyCompleted) {
         completedLessonsCount++;
@@ -216,42 +192,87 @@ export function transferSkillToEnrollment({
           ...lesson,
           status: 'completed',
           reason: 'Lesson completed',
+          reasonCode: 'OBJECTIVE_COMPLETED',
+          allowedAlphabet: resolveLessonAlphabet(lesson, course, options),
+          ...(priorObjective?.contributingSessionIds
+            ? { contributingSessionIds: priorObjective.contributingSessionIds }
+            : {}),
           isNextAction: false,
         };
       }
 
-      // Check placement exemption
-      const exemption = evaluateLessonExemption(lesson, userSkillProfile);
+      // Check placement exemption using auditable policy
+      const exemption = evaluateLessonExemption(lesson, userSkillProfile, options);
       if (exemption.exempt) {
         placementExemptionsCount++;
         return {
           ...lesson,
           status: 'placement-exempt',
           reason: exemption.reason,
+          reasonCode: exemption.reasonCode,
+          evidenceStatus: exemption.evidenceStatus,
+          exemptionPolicy: exemption.exemptionPolicy,
+          allowedAlphabet: resolveLessonAlphabet(lesson, course, options),
           isNextAction: false,
         };
       }
 
-      // Determine next actionable lesson
+      const evidence = assessLessonSkillEvidence(lesson, userSkillProfile, options);
+      const isInProgress = inProgressSet.has(lesson.id);
       const isAvailable =
         !nextAction &&
-        (uIdx === 0 && lIdx === 0 ||
+        ((uIdx === 0 && lIdx === 0) ||
           unitCompletedCount > 0 ||
+          unitInProgressCount > 0 ||
           placementExemptionsCount > 0);
 
+      if (isInProgress) {
+        unitInProgressCount++;
+        if (!nextAction) {
+          nextAction = {
+            lessonId: lesson.id,
+            unitId: unit.id,
+            title: lesson.title,
+            type: lesson.type,
+            actionLabel: 'Continue Lesson',
+            reason: evidence.reason,
+          };
+        }
+        return {
+          ...lesson,
+          status: 'in-progress',
+          reason: evidence.reason,
+          reasonCode: evidence.reasonCode,
+          evidenceStatus: evidence.status,
+          allowedAlphabet: resolveLessonAlphabet(lesson, course, options),
+          ...(priorObjective?.contributingSessionIds
+            ? { contributingSessionIds: priorObjective.contributingSessionIds }
+            : {}),
+          isNextAction: nextAction?.lessonId === lesson.id,
+        };
+      }
+
       if (isAvailable && !nextAction) {
+        const actionReason = evidence.qualified ? 'Ready to start' : evidence.reason;
+        const actionLabel =
+          evidence.status === 'unknown' || evidence.status === 'stale'
+            ? 'Start Entry Check'
+            : 'Start Lesson';
         nextAction = {
           lessonId: lesson.id,
           unitId: unit.id,
           title: lesson.title,
           type: lesson.type,
-          actionLabel: 'Start Lesson',
-          reason: 'Ready to start',
+          actionLabel,
+          reason: actionReason,
         };
         return {
           ...lesson,
           status: 'available',
-          reason: 'Ready to start',
+          reason: actionReason,
+          reasonCode: evidence.qualified ? 'READY_TO_START' : evidence.reasonCode,
+          evidenceStatus: evidence.status,
+          allowedAlphabet: resolveLessonAlphabet(lesson, course, options),
           isNextAction: true,
         };
       }
@@ -260,13 +281,23 @@ export function transferSkillToEnrollment({
         ...lesson,
         status: 'locked',
         reason: 'Locked: Complete previous lesson first',
+        reasonCode: 'PREREQUISITES_UNMET',
+        evidenceStatus: evidence.status,
+        allowedAlphabet: resolveLessonAlphabet(lesson, course, options),
         isNextAction: false,
       };
     });
 
+    const unitStatus =
+      unitCompletedCount === lessons.length && lessons.length > 0
+        ? 'completed'
+        : unitCompletedCount > 0 || unitInProgressCount > 0 || placementExemptionsCount > 0 || uIdx === 0
+          ? 'in-progress'
+          : 'locked';
+
     return {
       ...unit,
-      status: unitCompletedCount === lessons.length ? 'completed' : uIdx === 0 ? 'in-progress' : 'locked',
+      status: unitStatus,
       lessonCount: lessons.length,
       completedLessonsCount: unitCompletedCount,
       lessons: mappedLessons,

@@ -105,3 +105,45 @@ export const ownedEnrollmentPathResponseSchema = z.object({
   course: courseDetailSchema,
   path: coursePathResponseSchema,
 });
+
+/** Minimal objective provenance & completion state for BE-13 (SYS-59–61, SYS-64). */
+export const objectiveStateSchema = z.enum([
+  'locked',
+  'available',
+  'in-progress',
+  'completed',
+  'placement-exempt',
+]);
+
+export const objectiveProvenanceSchema = z.object({
+  lessonId: z.string().min(1),
+  status: objectiveStateSchema,
+  contributingSessionIds: z.array(z.string()).default([]),
+  attempts: z.number().int().nonnegative().default(0),
+  passedSessions: z.number().int().nonnegative().default(0),
+  bestAccuracy: z.number().min(0).max(100).nullable().optional(),
+  bestNetWpm: z.number().finite().nonnegative().nullable().optional(),
+  lastEvaluatedAt: z.string().nullable().optional(),
+  exemptionPolicy: z
+    .object({
+      policyVersion: z.string(),
+      reasonCode: z.string(),
+      reason: z.string(),
+      evaluatedAt: z.string().optional(),
+    })
+    .nullable()
+    .optional(),
+});
+
+export const courseObjectiveEvaluationSchema = z.object({
+  courseId: z.string().min(1),
+  courseVersionId: z.string().min(1),
+  enrollmentId: z.string().min(1),
+  courseCompleted: z.boolean(),
+  completedLessonsCount: z.number().int().nonnegative(),
+  placementExemptionsCount: z.number().int().nonnegative(),
+  totalLessonsCount: z.number().int().nonnegative(),
+  checkpointCompletedCount: z.number().int().nonnegative(),
+  checkpointTotalCount: z.number().int().nonnegative(),
+  objectives: z.array(objectiveProvenanceSchema),
+});

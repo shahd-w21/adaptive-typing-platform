@@ -55,8 +55,12 @@ export const sessionAssignmentSchema = z
     if (rules.pauseAllowed !== modePolicyFor(mode).pauseAllowed) {
       context.addIssue({ code: 'custom', path: ['rules', 'pauseAllowed'], message: 'Pause policy must match the mode' });
     }
-    if (mode === 'lesson' && rules.lessonGroupId === undefined) {
-      context.addIssue({ code: 'custom', path: ['rules', 'lessonGroupId'], message: 'Lesson assignments require a group' });
+    if (
+      mode === 'lesson' &&
+      rules.lessonGroupId === undefined &&
+      !(rules.enrollmentId && rules.lessonId)
+    ) {
+      context.addIssue({ code: 'custom', path: ['rules', 'lessonGroupId'], message: 'Lesson assignments require a group or course lesson context' });
     }
     if (mode === 'review' && (!rules.reviewKeys || rules.reviewKeys.length === 0)) {
       context.addIssue({ code: 'custom', path: ['rules', 'reviewKeys'], message: 'Review assignments require captured keys' });
