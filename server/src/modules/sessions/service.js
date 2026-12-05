@@ -1,4 +1,8 @@
-// Owns validated assignment capture and the atomic result lifecycle for every SRS mode.
+/**
+ * Session service coordinating assignments, replays, official scoring and results.
+ * Owns validated assignment capture and the atomic result lifecycle for every SRS mode.
+ */
+
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError } from '../../middleware/validate.js';
@@ -30,14 +34,21 @@ const TIMED_TEXT_MARGIN = 1.15;
 const MAX_SESSION_KEYSTROKES = 10_000;
 
 const policySchema = z.object({
-  accuracyGate: z.number().min(0).max(100), alpha: z.number().min(0).max(1),
-  masteryAccuracy: z.number().min(0).max(100), masteryAttempts: z.number().int().positive(),
-  masteryLatencySamples: z.number().int().positive(), masterySessions: z.number().int().positive(),
-  latencyCutoffMs: z.number().positive(), maxKeystrokes: z.number().int().positive(),
-  maxWpm: z.number().positive(), clockToleranceMs: z.number().nonnegative(),
-  minimumRewardMs: z.number().nonnegative(), xpPerLevel: z.number().int().positive(),
+  accuracyGate: z.number().min(0).max(100),
+  alpha: z.number().min(0).max(1),
+  masteryAccuracy: z.number().min(0).max(100),
+  masteryAttempts: z.number().int().positive(),
+  masteryLatencySamples: z.number().int().positive(),
+  masterySessions: z.number().int().positive(),
+  latencyCutoffMs: z.number().positive(),
+  maxKeystrokes: z.number().int().positive(),
+  maxWpm: z.number().positive(),
+  clockToleranceMs: z.number().nonnegative(),
+  minimumRewardMs: z.number().nonnegative(),
+  xpPerLevel: z.number().int().positive(),
   xpFormula: z.literal('floor(finalCorrect * rawAccuracy / 100)'),
-  logRetentionDays: z.number().int().positive(), sessionExpiryMs: z.number().positive(),
+  logRetentionDays: z.number().int().positive(),
+  sessionExpiryMs: z.number().positive(),
 });
 
 /**
@@ -402,23 +413,59 @@ export function createSessionService({
      * @throws {HttpError} For ownership, expiry, conflict or replay validation failures.
      */
     async submit(userId, sessionId, input) {
-      const canonical = { events: input.events.map(event => ({ seq: event.seq, type: event.type, t: event.t,
-        ...(event.type === 'insert' ? { char: event.char } : {}) })), finishTimeMs: input.finishTimeMs };
-      const payloadHash = createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
-      return transaction(database, async tx => {
+      const canonical = {
+        events: input.events.map((event) => ({
+          seq: event.seq,
+          type: event.type,
+          t: event.t,
+          ...(event.type === 'insert' ? { char: event.char } : {}),
+        })),
+        finishTimeMs: input.finishTimeMs,
+      };
+      const payloadHash = createHash('sha256')
+        .update(JSON.stringify(canonical))
+        .digest('hex');
+
+      return transaction(database, async (tx) => {
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
-        const session = await tx.typingSession.findFirst({ where: { id: sessionId, userId } });
+        const session = await tx.typingSession.findFirst({
+          where: { id: sessionId, userId },
+        });
         if (!session) throw new HttpError(404, 'NOT_FOUND', 'Session not found');
+
         if (session.status === 'completed') {
-          if (session.payloadHash !== payloadHash) throw new HttpError(409, 'SESSION_CONFLICT', 'Session already has a different submission');
+          if (session.payloadHash !== payloadHash) {
+            throw new HttpError(
+              409,
+              'SESSION_CONFLICT',
+              'Session already has a different submission',
+            );
+          }
           return session.result;
         }
+
         const instant = now();
-        if (session.status !== 'created' || session.expiresAt <= instant) throw new HttpError(409, 'SESSION_UNAVAILABLE', 'Session is abandoned or expired');
-        const rules = session.rules;
-        if (input.events.length > rules.maxKeystrokes || input.finishTimeMs > instant.getTime() - session.startedAt.getTime() + rules.clockToleranceMs) {
-          throw new HttpError(422, 'INVALID_SUBMISSION', 'Duration or event count does not match the assignment');
+        if (session.status !== 'created' || session.expiresAt <= instant) {
+          throw new HttpError(
+            409,
+            'SESSION_UNAVAILABLE',
+            'Session is abandoned or expired',
+          );
         }
+
+        const rules = session.rules;
+        if (
+          input.events.length > rules.maxKeystrokes ||
+          input.finishTimeMs >
+            instant.getTime() - session.startedAt.getTime() + rules.clockToleranceMs
+        ) {
+          throw new HttpError(
+            422,
+            'INVALID_SUBMISSION',
+            'Duration or event count does not match the assignment',
+          );
+        }
+
         let score;
         let modePolicy;
         try {
@@ -433,14 +480,28 @@ export function createSessionService({
               pauseAllowed: modePolicy.pauseAllowed,
             },
           });
+        } catch (error) {
+          throw new HttpError(422, 'INVALID_SUBMISSION', error.message);
         }
-        catch (error) { throw new HttpError(422, 'INVALID_SUBMISSION', error.message); }
-        if (score.metrics.activeDurationMs < rules.minimumRewardMs || score.inserts < 5
-          || score.metrics.netWpm > rules.maxWpm || score.metrics.grossWpm > rules.maxWpm) {
-          throw new HttpError(422, 'INVALID_SUBMISSION', 'Session is too short or exceeds the captured speed policy');
+
+        if (
+          score.metrics.activeDurationMs < rules.minimumRewardMs ||
+          score.inserts < 5 ||
+          score.metrics.netWpm > rules.maxWpm ||
+          score.metrics.grossWpm > rules.maxWpm
+        ) {
+          throw new HttpError(
+            422,
+            'INVALID_SUBMISSION',
+            'Session is too short or exceeds the captured speed policy',
+          );
         }
+
         const user = await tx.user.findUnique({ where: { id: userId } });
-        if (!user?.isActive) throw new HttpError(401, 'UNAUTHENTICATED', 'Account unavailable');
+        if (!user?.isActive) {
+          throw new HttpError(401, 'UNAUTHENTICATED', 'Account unavailable');
+        }
+
         const reviewAssessment = session.mode === 'review'
           ? assessReview(score.keyStats, rules.reviewKeys ?? [], rules.targetWpm)
           : null;
@@ -458,6 +519,7 @@ export function createSessionService({
           : session.mode === 'placement'
             ? await applyPlacementEvidence(tx, userId, score.keyStats, rules, instant)
             : { mastered: [], unlocked: [] };
+
         if (session.mode === 'review') {
           await saveReviewSchedule(tx, userId, reviewAssessment, instant);
         }
@@ -465,25 +527,82 @@ export function createSessionService({
           await tx.user.update({ where: { id: userId }, data: { placementDone: true } });
         }
         if (modePolicy.earnsRewards) {
-          await tx.user.update({ where: { id: userId }, data: { xp: reward.xp, level: reward.level, streak: reward.streak,
-            ...(reward.xpEarned ? { lastPracticeDate: reward.today } : {}) } });
+          await tx.user.update({
+            where: { id: userId },
+            data: {
+              xp: reward.xp,
+              level: reward.level,
+              streak: reward.streak,
+              ...(reward.xpEarned ? { lastPracticeDate: reward.today } : {}),
+            },
+          });
         }
-        if (reward.xpEarned) await tx.dailyActivity.upsert({ where: { userId_localDate: { userId, localDate: reward.today } },
-          create: { userId, localDate: reward.today, timezone: rules.timezone, durationMs: score.metrics.activeDurationMs },
-          update: { durationMs: { increment: score.metrics.activeDurationMs } } });
+        if (reward.xpEarned) {
+          await tx.dailyActivity.upsert({
+            where: { userId_localDate: { userId, localDate: reward.today } },
+            create: {
+              userId,
+              localDate: reward.today,
+              timezone: rules.timezone,
+              durationMs: score.metrics.activeDurationMs,
+            },
+            update: {
+              durationMs: { increment: score.metrics.activeDurationMs },
+            },
+          });
+        }
         const result = {
-          sessionId, status: 'completed', metrics: score.metrics, passed,
-          rewards: reward.xpEarned ? [{ id: `xp:${sessionId}`, type: 'xp', amount: reward.xpEarned }] : [],
-          xpEarned: reward.xpEarned, xp: reward.xp, level: reward.level, leveledUp: reward.level > user.level, streak: reward.streak,
-          masteredKeys: keyChanges.mastered, unlockedKeys: keyChanges.unlocked,
-          problemKeys: Object.entries(score.keyStats).filter(([, stats]) => stats.errors).map(([key, stats]) => ({ key, errors: stats.errors, attempts: stats.attempts,
-            avgMs: stats.timed ? stats.totalMs / stats.timed : null })).sort((a, b) => b.errors - a.errors).slice(0, 5),
+          sessionId,
+          status: 'completed',
+          metrics: score.metrics,
+          passed,
+          rewards: reward.xpEarned
+            ? [{ id: `xp:${sessionId}`, type: 'xp', amount: reward.xpEarned }]
+            : [],
+          xpEarned: reward.xpEarned,
+          xp: reward.xp,
+          level: reward.level,
+          leveledUp: reward.level > user.level,
+          streak: reward.streak,
+          masteredKeys: keyChanges.mastered,
+          unlockedKeys: keyChanges.unlocked,
+          problemKeys: Object.entries(score.keyStats)
+            .filter(([, stats]) => stats.errors)
+            .map(([key, stats]) => ({
+              key,
+              errors: stats.errors,
+              attempts: stats.attempts,
+              avgMs: stats.timed ? stats.totalMs / stats.timed : null,
+            }))
+            .sort((a, b) => b.errors - a.errors)
+            .slice(0, 5),
           certificate: null,
         };
-        await tx.typingSession.update({ where: { id: sessionId }, data: { status: 'completed', completedAt: instant, durationMs: score.metrics.activeDurationMs,
-          grossWpm: score.metrics.grossWpm, netWpm: score.metrics.netWpm, rawAccuracy: score.metrics.rawAccuracy, finalAccuracy: score.metrics.finalAccuracy,
-          xpEarned: reward.xpEarned, payloadHash, result,
-          log: { create: { events: input.events, expiresAt: new Date(instant.getTime() + rules.logRetentionDays * 86400000) } } } });
+
+        await tx.typingSession.update({
+          where: { id: sessionId },
+          data: {
+            status: 'completed',
+            completedAt: instant,
+            durationMs: score.metrics.activeDurationMs,
+            grossWpm: score.metrics.grossWpm,
+            netWpm: score.metrics.netWpm,
+            rawAccuracy: score.metrics.rawAccuracy,
+            finalAccuracy: score.metrics.finalAccuracy,
+            xpEarned: reward.xpEarned,
+            payloadHash,
+            result,
+            log: {
+              create: {
+                events: input.events,
+                expiresAt: new Date(
+                  instant.getTime() + rules.logRetentionDays * 86400000,
+                ),
+              },
+            },
+          },
+        });
+
         return result;
       });
     },
@@ -535,10 +654,21 @@ export function createSessionService({
         },
       });
     },
+
     async get(userId, id) {
-      const session = await database.typingSession.findFirst({ where: { id, userId } });
+      const session = await database.typingSession.findFirst({
+        where: { id, userId },
+      });
       if (!session) throw new HttpError(404, 'NOT_FOUND', 'Session not found');
-      return session.result ?? { sessionId: session.id, status: session.status, mode: session.mode, text: session.text, expiresAt: session.expiresAt };
+      return (
+        session.result ?? {
+          sessionId: session.id,
+          status: session.status,
+          mode: session.mode,
+          text: session.text,
+          expiresAt: session.expiresAt,
+        }
+      );
     },
   };
 }
@@ -577,7 +707,15 @@ async function applyPlacementEvidence(tx, userId, keyStats, rules, instant) {
     const evidence = updateKeyEvidence(row, sample, { ...rules, passed: false });
     await tx.keyStat.update({
       where: { userId_key: { userId, key } },
-      data: { ...evidence, updatedAt: instant },
+      data: {
+        attempts: evidence.attempts,
+        latencySamples: evidence.latencySamples,
+        sessions: evidence.sessions,
+        accuracy: evidence.accuracy,
+        avgMs: evidence.avgMs,
+        status: evidence.status,
+        updatedAt: instant,
+      },
     });
   }
 

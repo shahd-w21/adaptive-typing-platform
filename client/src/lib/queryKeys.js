@@ -110,4 +110,17 @@ export const queryKeys = {
     'analytics',
     normalizeAnalyticsFilters(filters),
   ],
+  adminUsers: (ownerId, filters = {}) => [
+    ...owner(ownerId),
+    'admin-users',
+    filters,
+  ],
+  adminContent: (ownerId) => [
+    ...owner(ownerId),
+    'admin-content',
+  ],
+  adminSettings: (ownerId) => [
+    ...owner(ownerId),
+    'admin-settings',
+  ],
 };

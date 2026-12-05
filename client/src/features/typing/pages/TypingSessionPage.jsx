@@ -7,6 +7,8 @@ import {
   computeLiveMetrics,
   computeOfficialResults,
 } from '../engine/liveMetrics.js';
+import { useViewportGuard } from '../hooks/useViewportGuard.js';
+import { DeviceGuidance } from '../../../components/layout/DeviceGuidance.jsx';
 import { TypingStage } from '../components/TypingStage.jsx';
 import { KeyboardGuide } from '../components/KeyboardGuide.jsx';
 import { HandGuide } from '../components/HandGuide.jsx';
@@ -38,6 +40,10 @@ export function TypingSessionPage({
   const { largeText, setLargeText, reducedPressure, setReducedPressure } =
     usePreferences();
   const { t, isRTL } = useTranslation();
+
+  // FE-30: viewport guard — tracks narrow viewports and touch-primary devices.
+  // The recorder stays mounted; this only controls initiation blocking and guidance.
+  const { showGuidance, canInitiateSession } = useViewportGuard({ mode });
   const modeLabel =
     mode === 'practice' || mode === 'Adaptive Practice'
       ? t('practice.cardTitle')
@@ -130,6 +136,10 @@ export function TypingSessionPage({
 
   // Handle Printable Character Input
   const handleCharInput = (char) => {
+    // FE-30: block new input on incompatible viewports to protect the event buffer
+    // from accidental on-screen keyboard activity. Practice sessions can be paused;
+    // assessment modes continue timing but input remains blocked until viewport widens.
+    if (!canInitiateSession && buffer.length === 0) return;
     if (isCompleted || isPaused || !isActive || isSubmitting || inputLocked)
       return;
 
@@ -400,6 +410,24 @@ export function TypingSessionPage({
             style={{ width: `${progressPercent}%` }}
           />
         </div>
+
+        {/* FE-30: Narrow viewport / touch-device guidance.
+            Rendered inside the study shell so the recorder stays mounted and
+            the existing event buffer is preserved. The student can dismiss this
+            by widening the viewport or switching to a keyboard-primary device.
+            Assessment modes do not pause; practice is auto-paused above. */}
+        {showGuidance && !isCompleted && (
+          <div
+            className="mb-5 rounded-card border border-warning-text/30 bg-warning-soft p-4 text-warning-text text-sm"
+            role="alert"
+            aria-live="polite"
+          >
+            <DeviceGuidance
+              onBack={onExit}
+              backLabel={t('typingGuidance.backToDashboard')}
+            />
+          </div>
+        )}
 
         {/* Interactive Typing Surface */}
         <TypingStage

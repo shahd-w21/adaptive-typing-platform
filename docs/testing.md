@@ -2,6 +2,53 @@
 
 **Status: target acceptance plan plus dated implementation evidence; unrecorded checks remain unverified.** Use [setup](../README.md#quick-start) for verified commands when available and SRS sections 8–10 and 15 for acceptance rules.
 
+## FE-33 supporting/admin acceptance — 27 November 2026
+
+FE-33 is an acceptance and verification task. It confirms supporting flows against their live or explicitly labelled fixture boundaries and records unfinished backend routes separately.
+
+| Check | Evidence / result |
+| --- | --- |
+| Local unit/static checks | `npm test` passed 112 tests; `npm run lint` and `npm run build` passed (existing >500 kB bundle-size warning remains) |
+| Supporting certificate browser checks | `client/tests/e2e/certificates.spec.js` passed 3 Chrome checks: valid public record, revoked/not-found and unavailable error states, owned-list unavailable state, and Arabic Dark 320px reflow |
+| Integrated Admin browser checks | `client/tests/e2e/admin.spec.js` passed 3 Chrome checks: Student denial, Admin user/content/settings/moderation reachability on 320px, and Arabic Dark accessibility/private-log checks |
+| Forum acceptance | Existing `client/tests/e2e/forum.spec.js` remains comprehensive for report, accepted-answer, authored-text, hidden/deleted and retry flows. It is excluded from CI on Linux headless Chrome because the documented run hangs/timeouts under that environment |
+| Real versus fixture boundaries | Public certificate verification uses the existing real `/certificates/verify/:code` transport; owned certificate listing/PDF remains unavailable. Forum/Admin management/settings/content remain explicitly labelled fixtures; no fixture action claims persistence |
+| Remote CI | GitHub Actions run [46065597218](https://github.com/shahd-w21/adaptive-typing-platform/actions/runs/46065597218) succeeded for merge commit `ccd6e8f9e7935800832f519065cff9041f3ca0f7` (`CI` run 127). The workflow checks lint, unit, integration, build and selected browser specs |
+| Fresh clone | Isolated clone verified commit `ccd6e8f9e7935800832f519065cff9041f3ca0f7`. `npm ci`, `npm run setup:env`, Prisma generation, lint and build passed; unit tests passed 112/112 after Prisma generation. Node is 24.13.1 locally rather than pinned 24.14.0; database startup was blocked by the local 5432 port conflict, so database integration was not rerun |
+
+**Unfinished backend routes visible after FE-33 review:**
+
+| Area | Status |
+| --- | --- |
+| Owned certificate list/download/PDF | Route and owner DTO not implemented; the owned screen states `Certificate list not available yet` |
+| Forum | Development fixture only; public reading, exact routes, persistence, moderation and audit policy remain to agree |
+| Admin moderation | UI queue placeholder only; pin/hide/delete, report and audit persistence remain unimplemented |
+| Admin certificate revocation | UI placeholder only; revoke route/audit/public-status implications remain unimplemented |
+| Admin audit | Minimal audit view remains unimplemented; no raw keystrokes, tokens or private logs are displayed |
+| Full cross-browser/human acceptance | Firefox/Edge, manual screen readers, forced-colour and live-cookie/CORS journeys remain open |
+
+## FE-23 admin content and settings verification — 27 November 2026
+
+FE-23 adds the development content-management and versioned learning-settings UI for SYS-42–43 and SYS-45.
+
+| Check | Evidence / result |
+| --- | --- |
+| Unit tests | `client/tests/unit/admin-content-settings.test.js` passed 6 checks: English key-compatible validation, duplicate/prerequisite/blocked-content errors, activation versions, settings bounds, stale-version conflict and production fail-closed boundaries |
+| Browser checks | `client/tests/e2e/admin-content-settings.spec.js` passed 3 Chrome checks: validation preview/confirmation activation, feasibility and stale-version errors, and Arabic Dark 320px axe WCAG 2.1 AA reflow |
+| Static/build checks | Root lint and production build passed; the existing >500 kB bundle-size warning remains |
+| Boundary | Word lists, themes, key groups and settings are development fixtures only. Production fails closed. Running assignments keep captured text/settings; activation UI does not claim retroactive changes |
+
+## FE-18 admin user-management verification — 27 November 2026
+
+FE-18 adds the protected Admin user-directory UI for search, pagination, account deactivation/deletion, admin creation, confirmation and last-active-admin protection.
+
+| Check | Evidence / result |
+| --- | --- |
+| Unit tests | `client/tests/unit/admin-users.test.js` passed all 5 checks: safe DTO shape, search/pagination, last-admin denial, failed-write retry, CSRF requirement and unavailable production boundary |
+| Browser checks | `client/tests/e2e/admin-users.spec.js` passed all 3 Chrome checks: search/create flow, retained record with confirmation retry, and Arabic Dark 320px reflow with axe WCAG 2.1 AA checks |
+| Static/build checks | Root lint and production build passed; the existing >500 kB bundle-size warning remains |
+| Boundary | Development uses an explicitly labelled in-memory fixture; production fails closed with `FEATURE_UNAVAILABLE`. Admin access remains server-authorized and the real admin user routes/audit contract remain pending |
+
 ## FE-31 acceptance verification — 26 November 2026
 
 Verified dashboard/progress/reward/analytics frontend flows against current migrated API contracts and labelled future fixtures.

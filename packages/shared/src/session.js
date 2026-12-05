@@ -93,6 +93,7 @@ export const sessionResultSchema = z
   .object({
     sessionId: idSchema,
     status: z.literal('completed'),
+    mode: z.enum(['practice', 'placement']).optional(),
     metrics: officialMetricsSchema,
     passed: z.boolean(),
     rewards: z.array(
@@ -121,6 +122,7 @@ export const sessionResultSchema = z
         })
         .strict(),
     ),
+    placementDecision: z.any().optional(),
     certificate: z.null(),
   })
   .strict();

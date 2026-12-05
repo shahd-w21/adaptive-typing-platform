@@ -9,8 +9,10 @@ export const accuracySchema = z.number().min(0).max(100).nullable();
 // NOTE FOR DEVS — BE-06/BE-07: add reviewed reason codes/parameters before
 // translating adaptive explanations. Never parse the server's English prose.
 export const recommendationSchema = z.object({
-  activity: z.enum(['placement', 'practice', 'timed']),
+  activity: z.enum(['placement', 'practice', 'timed', 'review']),
   reason: z.string().min(1),
+  reasonCode: z.string().optional(),
+  reasonParams: z.record(z.string(), z.any()).optional(),
   weakestKey: z.string().length(1).optional(),
   focusKeys: z.array(z.string().length(1)).max(5).optional(),
 });
@@ -31,6 +33,8 @@ export const keyStatSchema = z.object({
   attempts: countSchema,
   latencySamples: countSchema,
   sessions: countSchema,
+  reviewDue: z.boolean().optional(),
+  nextReviewDate: z.string().nullable().optional(),
 });
 
 export const completedSessionSummarySchema = z.object({
@@ -71,6 +75,3 @@ export const pathResponseSchema = z.object({
   keys: z.array(keyStatSchema),
   recommendation: recommendationSchema,
 });
-
-// NOTE FOR DEVS — FE-07/FE-12: enrollment/resume fields remain draft until
-// course owners review the API. Do not extend these real DTOs with sample data.
