@@ -74,6 +74,8 @@ export const sessionRulesSchema = z
     maxKeystrokes: z.number().int().positive(),
     focusKeys: z.array(z.string().length(1)).max(5).optional(),
     lessonGroupId: z.number().int().positive().optional(),
+    enrollmentId: z.uuid().optional(),
+    lessonId: z.string().min(1).optional(),
     reviewKeys: z.array(z.string().length(1)).optional(),
     certifiedMinNetWpm: z.number().positive().optional(),
     certifiedMinRawAccuracy: z.number().min(0).max(100).optional(),

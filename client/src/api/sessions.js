@@ -20,20 +20,19 @@ export function startPracticeSession(csrfToken) {
 }
 
 /**
- * Request a course lesson typing assignment within validated course/lesson bounds.
+ * Request a course lesson typing assignment within validated enrollment/lesson bounds.
  *
  * @param {string} csrfToken Authenticated write token from the current auth session.
  * @param {object} [context={}] Course assignment context.
- * @param {string} [context.courseId] Target course ID.
  * @param {string} [context.enrollmentId] Owned enrollment ID.
  * @param {string} [context.lessonId] Target lesson ID.
  * @returns {Promise<object>} Validated server assignment.
  */
-export function startCourseSession(csrfToken, { courseId, enrollmentId, lessonId } = {}) {
-  const body = { mode: 'practice' };
-  if (courseId) body.courseId = courseId;
-  if (enrollmentId) body.enrollmentId = enrollmentId;
-  if (lessonId) body.lessonId = lessonId;
+export function startCourseSession(csrfToken, { enrollmentId, lessonId } = {}) {
+  const body =
+    enrollmentId && lessonId
+      ? { mode: 'lesson', enrollmentId, lessonId }
+      : { mode: 'practice' };
   return request('/sessions', {
     method: 'POST',
     csrfToken,

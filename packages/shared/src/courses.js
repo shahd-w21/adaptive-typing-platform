@@ -126,6 +126,20 @@ export const lessonNodeStatusSchema = z.enum([
   'placement-exempt',
 ]);
 
+export const lessonEvidenceStatusSchema = z.enum([
+  'unknown',
+  'weak',
+  'stale',
+  'qualified',
+]);
+
+export const lessonExemptionPolicySchema = z.object({
+  policyVersion: z.string(),
+  reasonCode: z.string(),
+  reason: z.string(),
+  evaluatedAt: z.string().optional(),
+});
+
 export const lessonNodeSchema = z.object({
   id: z.string().min(1),
   lessonIndex: z.number().int().nonnegative(),
@@ -133,7 +147,11 @@ export const lessonNodeSchema = z.object({
   type: z.enum(['lesson', 'practice', 'checkpoint', 'review']),
   status: lessonNodeStatusSchema,
   reason: z.string().optional(),
+  reasonCode: z.string().optional(),
+  evidenceStatus: lessonEvidenceStatusSchema.optional(),
   keysIntroduced: z.array(z.string()).default([]),
+  contributingSessionIds: z.array(z.string()).optional(),
+  exemptionPolicy: lessonExemptionPolicySchema.optional(),
   completionCriteria: z
     .object({
       minAccuracy: z.number().min(0).max(100).optional(),

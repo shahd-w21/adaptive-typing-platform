@@ -73,7 +73,7 @@ function enrollmentOf(enrollment) {
         type: summary.currentLesson.type,
       },
     } : {}),
-    resumeLink: `/courses/${enrollment.courseId}`,
+    resumeLink: `/courses/${enrollment.courseId}/path`,
   });
 }
 

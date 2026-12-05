@@ -34,6 +34,7 @@ import {
   enrollCourseRequestSchema,
   enrollCourseResponseSchema,
   myEnrollmentsResponseSchema,
+  ownedEnrollmentPathResponseSchema,
 } from '@typeflow/shared';
 
 const API_BASE_URL = (
@@ -144,7 +145,7 @@ const contracts = {
     true,
   ],
   'GET /courses/:courseId': [null, courseDetailResponseSchema],
-  'GET /enrollments/:id/path': [null, null],
+  'GET /enrollments/:id/path': [null, ownedEnrollmentPathResponseSchema],
 };
 
 /**

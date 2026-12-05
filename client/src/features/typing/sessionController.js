@@ -153,6 +153,42 @@ export function createSessionController({
     return true;
   }
 
+  /** Start one server assignment via an explicit API caller, reusing active attempts. */
+  async function startAssignment(requestAssignment) {
+    if (!active || busy) {
+      return false;
+    }
+    if (state.assignment || state.result) {
+      return true;
+    }
+    if (readPointer(storage, ownerId)) {
+      return controller.recover();
+    }
+    const ticket = ++epoch;
+    busy = true;
+    publish({ status: 'starting', error: null });
+    try {
+      const assignment = await requestAssignment();
+      if (!active || ticket !== epoch) {
+        return false;
+      }
+      remember(assignment.sessionId);
+      publish({ assignment, status: 'ready', lostProgress: false });
+      return true;
+    } catch (error) {
+      if (active && ticket === epoch) {
+        publish({ status: 'start-error', error });
+      }
+      // NOTE FOR DEVS — backend start idempotency is not available. A lost
+      // start response may leave an orphan assignment; never auto-retry it.
+      return false;
+    } finally {
+      if (ticket === epoch) {
+        busy = false;
+      }
+    }
+  }
+
   const controller = {
     getSnapshot: () => state,
     subscribe(listener) {
@@ -204,38 +240,13 @@ export function createSessionController({
     },
     /** Start once per user action. Reuse any current attempt instead of replacing it. */
     async startPractice() {
-      if (!active || busy) {
-        return false;
-      }
-      if (state.assignment || state.result) {
-        return true;
-      }
-      if (readPointer(storage, ownerId)) {
-        return controller.recover();
-      }
-      const ticket = ++epoch;
-      busy = true;
-      publish({ status: 'starting', error: null });
-      try {
-        const assignment = await api.startPracticeSession(csrfToken);
-        if (!active || ticket !== epoch) {
-          return false;
-        }
-        remember(assignment.sessionId);
-        publish({ assignment, status: 'ready', lostProgress: false });
-        return true;
-      } catch (error) {
-        if (active && ticket === epoch) {
-          publish({ status: 'start-error', error });
-        }
-        // NOTE FOR DEVS — backend start idempotency is not available. A lost
-        // start response may leave an orphan assignment; never auto-retry it.
-        return false;
-      } finally {
-        if (ticket === epoch) {
-          busy = false;
-        }
-      }
+      return startAssignment(() => api.startPracticeSession(csrfToken));
+    },
+    /** Start one server-assigned course lesson attempt using owned enrollment context. */
+    async startCourse({ enrollmentId, lessonId }) {
+      return startAssignment(() =>
+        api.startCourseSession(csrfToken, { enrollmentId, lessonId }),
+      );
     },
     /** Freeze the first wire payload. Rendering/pause/retry cannot change it afterward. */
     async submit(payload) {

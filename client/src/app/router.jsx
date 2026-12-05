@@ -46,6 +46,7 @@ import { CourseDetailPage } from '../features/courses/pages/CourseDetailPage.jsx
 import { MyCoursesPage } from '../features/courses/pages/MyCoursesPage.jsx';
 import { CoursePathPage } from '../features/courses/pages/CoursePathPage.jsx';
 
+import { idSchema } from '@typeflow/shared';
 import { useAuth } from '../hooks/useAuth.js';
 import { useTranslation } from '../i18n/useTranslation.js';
 import { useTypingSession } from '../features/typing/hooks/useTypingSession.js';
@@ -450,8 +451,14 @@ function AppRoutes() {
           assignedText: assignment?.text ?? '',
           source: 'server',
           courseId: assignment?.courseId ?? fixtureSession?.courseId,
-          lessonId: assignment?.lessonId ?? fixtureSession?.lessonId,
-          enrollmentId: assignment?.enrollmentId ?? fixtureSession?.enrollmentId,
+          lessonId:
+            assignment?.rules?.lessonId ??
+            assignment?.lessonId ??
+            fixtureSession?.lessonId,
+          enrollmentId:
+            assignment?.rules?.enrollmentId ??
+            assignment?.enrollmentId ??
+            fixtureSession?.enrollmentId,
         }
       : fixtureSession?.ownerId === user?.id
         ? fixtureSession
@@ -475,6 +482,21 @@ function AppRoutes() {
     // allocate a server assignment; resizing an existing attempt keeps its state.
     if (window.innerWidth < 1024) {
       setDeviceGuidanceOpen(true);
+      return;
+    }
+    if (
+      config?.enrollmentId &&
+      config?.lessonId &&
+      idSchema.safeParse(config.enrollmentId).success
+    ) {
+      if (
+        await session.controller.startCourse({
+          enrollmentId: config.enrollmentId,
+          lessonId: config.lessonId,
+        })
+      ) {
+        navigate('/typing');
+      }
       return;
     }
     if (config?.serverPractice || activeSessionConfig?.source === 'server') {

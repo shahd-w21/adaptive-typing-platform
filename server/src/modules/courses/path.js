@@ -4,6 +4,10 @@
  * and the next recommended beginner/resumable lesson from a captured version.
  */
 import { coursePathResponseSchema } from '@typeflow/shared';
+import {
+  COURSE_EXEMPTION_POLICY_VERSION,
+  assessLessonSkillEvidence,
+} from './progress.js';
 
 const LESSON_TYPES = new Set(['lesson', 'practice', 'checkpoint', 'review']);
 
@@ -93,7 +97,14 @@ export function summarizeEnrollmentProgress(version, completedLessonIds = []) {
  * @param {object} params.enrollment Owned CourseEnrollment record.
  * @returns {object} Validated coursePathResponseSchema payload.
  */
-export function buildEnrollmentPath({ course, version, enrollment }) {
+export function buildEnrollmentPath({
+  course,
+  version,
+  enrollment,
+  userSkillProfile = null,
+  now = null,
+  policy = {},
+}) {
   const units = normalizeUnits(version);
   const completedSet = new Set(
     Array.isArray(enrollment.completedLessonIds) ? enrollment.completedLessonIds : [],
@@ -101,53 +112,122 @@ export function buildEnrollmentPath({ course, version, enrollment }) {
   const exemptSet = new Set(
     Array.isArray(enrollment.placementExemptLessonIds) ? enrollment.placementExemptLessonIds : [],
   );
+  const inProgressSet = new Set(
+    Array.isArray(enrollment.inProgressLessonIds) ? enrollment.inProgressLessonIds : [],
+  );
+  const provenanceByLesson = new Map(
+    Array.isArray(enrollment.objectiveProgress)
+      ? enrollment.objectiveProgress.map((item) => [item.lessonId, item])
+      : [],
+  );
 
   let totalLessonsCount = 0;
   let completedLessonsCount = 0;
   let placementExemptionsCount = 0;
   let nextAction = null;
+  let availableAssigned = false;
 
   const pathUnits = units.map((unit) => {
     let unitCompletedCount = 0;
     let unitExemptCount = 0;
+    let unitInProgressCount = 0;
     let unitHasNextAction = false;
 
     const lessonNodes = unit.lessons.map((lesson) => {
       totalLessonsCount += 1;
+      const priorObjective = provenanceByLesson.get(lesson.id);
       const isCompleted = completedSet.has(lesson.id);
-      const isExempt = !isCompleted && exemptSet.has(lesson.id);
+      const isExempt =
+        !isCompleted &&
+        lesson.type !== 'checkpoint' &&
+        lesson.type !== 'review' &&
+        exemptSet.has(lesson.id);
+      const isInProgress = !isCompleted && !isExempt && inProgressSet.has(lesson.id);
+
+      const evidenceAssessment = userSkillProfile
+        ? assessLessonSkillEvidence(lesson, userSkillProfile, { ...policy, now })
+        : null;
 
       let status;
       let reason;
+      let reasonCode;
+      let exemptionPolicy;
       let isNextAction = false;
 
       if (isCompleted) {
         status = 'completed';
+        reason = 'Official server evaluation passed.';
+        reasonCode = 'OBJECTIVE_COMPLETED';
         completedLessonsCount += 1;
         unitCompletedCount += 1;
       } else if (isExempt) {
         status = 'placement-exempt';
-        placementExemptionsCount += 1;
-        unitExemptCount += 1;
-      } else if (!nextAction) {
-        status = 'available';
-        isNextAction = true;
-        unitHasNextAction = true;
-        const isFreshStart = completedSet.size === 0 && exemptSet.size === 0;
-        reason = isFreshStart
-          ? 'Start with the first lesson in this course.'
-          : 'Continue with your next unfinished lesson.';
-        nextAction = {
-          lessonId: lesson.id,
-          unitId: unit.id,
-          title: lesson.title,
-          type: lesson.type,
-          actionLabel: isFreshStart ? 'Start lesson' : 'Resume lesson',
+        reasonCode = 'EXEMPT_VERIFIED_EVIDENCE';
+        reason =
+          priorObjective?.exemptionPolicy?.reason ??
+          'Exempt based on placement diagnostic (verified competence without unearned rewards)';
+        exemptionPolicy = priorObjective?.exemptionPolicy ?? {
+          policyVersion: COURSE_EXEMPTION_POLICY_VERSION,
+          reasonCode: 'EXEMPT_VERIFIED_EVIDENCE',
           reason,
         };
+        placementExemptionsCount += 1;
+        unitExemptCount += 1;
+      } else if (isInProgress) {
+        status = 'in-progress';
+        unitInProgressCount += 1;
+        reason =
+          evidenceAssessment && !evidenceAssessment.qualified
+            ? evidenceAssessment.reason
+            : 'Objective in progress; continue practicing to meet completion targets.';
+        reasonCode =
+          evidenceAssessment && !evidenceAssessment.qualified
+            ? evidenceAssessment.reasonCode
+            : 'OBJECTIVE_IN_PROGRESS';
+        if (!nextAction) {
+          isNextAction = true;
+          unitHasNextAction = true;
+          nextAction = {
+            lessonId: lesson.id,
+            unitId: unit.id,
+            title: lesson.title,
+            type: lesson.type,
+            actionLabel: 'Continue lesson',
+            reason,
+          };
+        }
+      } else if (!availableAssigned) {
+        status = 'available';
+        availableAssigned = true;
+        const isFreshStart =
+          completedSet.size === 0 &&
+          exemptSet.size === 0 &&
+          inProgressSet.size === 0;
+        if (evidenceAssessment && !evidenceAssessment.qualified) {
+          reason = evidenceAssessment.reason;
+          reasonCode = evidenceAssessment.reasonCode;
+        } else {
+          reason = isFreshStart
+            ? 'Start with the first lesson in this course.'
+            : 'Continue with your next unfinished lesson.';
+          reasonCode = isFreshStart ? 'READY_FIRST_LESSON' : 'READY_NEXT_LESSON';
+        }
+        if (!nextAction) {
+          isNextAction = true;
+          unitHasNextAction = true;
+          nextAction = {
+            lessonId: lesson.id,
+            unitId: unit.id,
+            title: lesson.title,
+            type: lesson.type,
+            actionLabel: isFreshStart ? 'Start lesson' : 'Resume lesson',
+            reason,
+          };
+        }
       } else {
         status = 'locked';
         reason = 'Complete previous lessons to unlock.';
+        reasonCode = 'PREREQUISITES_UNMET';
       }
 
       return {
@@ -157,7 +237,13 @@ export function buildEnrollmentPath({ course, version, enrollment }) {
         type: lesson.type,
         status,
         ...(reason ? { reason } : {}),
+        ...(reasonCode ? { reasonCode } : {}),
+        ...(evidenceAssessment ? { evidenceStatus: evidenceAssessment.status } : {}),
         keysIntroduced: lesson.keysIntroduced ?? [],
+        ...(priorObjective?.contributingSessionIds
+          ? { contributingSessionIds: priorObjective.contributingSessionIds }
+          : {}),
+        ...(exemptionPolicy ? { exemptionPolicy } : {}),
         isNextAction,
       };
     });
@@ -166,7 +252,7 @@ export function buildEnrollmentPath({ course, version, enrollment }) {
     let unitStatus = 'locked';
     if (lessonNodes.length > 0 && finishedInUnit === lessonNodes.length) {
       unitStatus = 'completed';
-    } else if (finishedInUnit > 0) {
+    } else if (finishedInUnit > 0 || unitInProgressCount > 0) {
       unitStatus = 'in-progress';
     } else if (unitHasNextAction) {
       unitStatus = 'available';
