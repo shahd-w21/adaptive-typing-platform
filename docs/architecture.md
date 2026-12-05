@@ -50,7 +50,7 @@ The [README](../README.md#every-day) defines the target root-script contract. Fo
 
 The tree below includes future implementation files. Reserved JavaScript files contain only `Coming soon` comments describing their responsibility; they have no exports, implementation or runtime wiring. Existing implementations remain in place. Some planned extractions already have working behavior in other files, so extend/refactor that behavior rather than building a second implementation. Empty `.gitkeep` markers only preserve directories in Git.
 
-Content placeholders (`keygroups.json`, `themes.json` and `wordlists/example.json`) are empty JSON arrays; `blocked-words.txt` is empty. They are not approved curriculum, a working filter or inputs to the current seed. The existing seed continues using `modules/settings/starter.js`. Replace these placeholders with reviewed content and agreed schemas when implementing the importer. JavaScript test/fixture placeholders contain no assertions and do not count as test coverage.
+The reviewed `prisma/content/` bundle contains versioned team-authored key groups, themes, word lists and blocked words. Shared Zod schemas and `generation/content.js` validate records, references, prerequisites and a deterministic fallback for every group. `modules/settings/starter.js` seeds from this validated bundle without rewriting learner key statistics. Run `npm run content:validate` before activating content. Course content remains reserved and is not imported.
 
 The active session module is `src/modules/sessions/`, matching the migrated API implementation. Use it for the single lifecycle across all modes; the earlier `typing/` name refers to the same responsibility, not a second module. Tokens stay in `modules/auth/tokens.js`; auth/role/CSRF checks share `middleware/auth.js`, `HttpError` lives in `middleware/validate.js`, and HTTP error/not-found handling lives in `app.js`. Do not add duplicate placeholders for these responsibilities. Session lifecycle operations stay in the existing `service.js` until a concrete refactor requires splitting. Tests use Node's built-in runner, not Vitest; dedicated database setup/guards already live in root scripts and integration tests.
 
@@ -64,7 +64,8 @@ server/
 │       ├── courses/                # reserved course outlines; not seeded/imported yet
 │       ├── keygroups.json
 │       ├── wordlists/
-│       │   └── example.json        # empty placeholder, not active curriculum
+│       │   ├── home-row.json
+│       │   └── top-row.json
 │       ├── themes.json
 │       └── blocked-words.txt
 ├── src/
@@ -125,6 +126,7 @@ server/
 │   │   │   ├── service.js
 │   │   │   └── recommend.js
 │   │   ├── generation/
+│   │   │   ├── content.js          # load, validate and cache reviewed content
 │   │   │   ├── service.js
 │   │   │   ├── feasibility.js
 │   │   │   ├── validator.js
@@ -437,7 +439,7 @@ Use runtime constants or Zod enums in `enums.js`. The shared package exposes Jav
 
 ## 5. Data model and persistence invariants
 
-Account/practice persistence already has an implemented Prisma schema and migrations. The table below includes additional target concepts; it does not claim that every listed model exists. Review future model additions per phase without changing the current schema through frontend tasks.
+Account/practice persistence already has an implemented Prisma schema and migrations. Each `TypingSession.settingsId` now references an immutable `SettingVersion`; referenced settings cannot be deleted while sessions retain them. The table below includes additional target concepts; it does not claim that every listed model exists. Review future model additions per phase without changing the current schema through frontend tasks.
 
 | Area | Records and responsibilities |
 | --- | --- |
@@ -445,7 +447,7 @@ Account/practice persistence already has an implemented Prisma schema and migrat
 | Curriculum | KeyGroup and explicit ordered prerequisites |
 | Courses | Course, immutable CourseVersion, Unit, Lesson/prerequisites, Enrollment and LessonProgress/exemption evidence; exact schema pending |
 | Learning | KeyStat, PairStat, AdaptiveEvent |
-| Sessions | TypingSession, KeystrokeLog, PracticeText |
+| Sessions | TypingSession with captured SettingVersion relation, KeystrokeLog, PracticeText |
 | Generation | GenerationAttempt, content/validation version |
 | Rewards | XpEvent, DailyActivity, Badge, UserBadge |
 | Certificates | Certificate with issued/revoked status and captured policy |
@@ -456,7 +458,9 @@ Account/practice persistence already has an implemented Prisma schema and migrat
 
 Target constraints: one official result per session, one key/pair statistic per user and item, unique badge awards, deduplicated reward events, unique certificate codes and one certificate per qualifying session. Store accepted payload hashes separately from expiring raw logs. Session handling must distinguish created, completed, abandoned and expired; current practice stores the first three statuses and derives expiry from its timestamp, as explained in section 6.
 
-Completed results and settings versions are immutable during normal operation. Privacy deletion and retention remain allowed; “append-only” is not an exception to those requirements. Store the text actually assigned, not just a mutable content reference. Keep referenced settings versions available for retained results.
+Completed results and settings versions are immutable during normal operation. A database foreign key restricts deletion of a settings version referenced by any typing session, including retained results. Privacy deletion and retention remain allowed; “append-only” is not an exception to those requirements. Store the text actually assigned, not just a mutable content reference. Keep referenced settings versions available for retained results.
+
+Account deletion removes the user's forum posts and authored text in the same transaction as profile deletion. A thread with another contributor's posts remains as an anonymous structural record with no title; an empty/self-only thread is removed. The nullable thread-author foreign key uses `SET NULL`, so a failed deletion transaction cannot leave a redacted thread detached from an undeleted account.
 
 Protect updates from separate simultaneous sessions for the same student. Current submission uses a database-backed per-user row lock within a Serializable transaction and bounded retries. Future course/evidence writes must participate in that protection. Do not replace it with a process-local mutex, which fails across multiple server processes. Re-read current learning state under concurrency protection before applying the update.
 
@@ -652,23 +656,23 @@ Start practice
 
 | Step | What happens | Where it happens |
 | --- | --- | --- |
-| 1. Launch real mode | Request an assignment, not a locally invented exercise. | [router.jsx](../client/src/app/router.jsx): AppRoutes() → launchTyping({ serverPractice: true }) → useTypingSession().controller.startPractice(); [api/sessions.js](../client/src/api/sessions.js): startPracticeSession() |
-| 2. Validate access/input | Require authenticated Student, CSRF and practice request shape. | [sessions/routes.js](../server/src/modules/sessions/routes.js): sessionRoutes(), POST handler; [shared/session.js](../packages/shared/src/session.js): startSessionSchema |
-| 3. Read policy/evidence | Load prototype settings; briefly lock user and read initialized eligible keys. | [sessions/service.js](../server/src/modules/sessions/service.js): start(); [stats/service.js](../server/src/modules/stats/service.js): ensureKeyProgress(); [db/transaction.js](../server/src/db/transaction.js): transaction() |
-| 4. Produce text | Weight available keys and generate fallback outside the read transaction. | [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js): keyWeight(), generatePracticeText() |
-| 5. Capture assignment | Save owner, exact text, rules/target/timezone, settings reference and expiry. | Sessions service: start() → database.typingSession.create() |
+| 1. Launch real mode | Current browser flow requests practice; backend accepts all six SRS mode requests. | [router.jsx](../client/src/app/router.jsx): AppRoutes() → launchTyping({ serverPractice: true }) → useTypingSession().controller.startPractice(); [api/sessions.js](../client/src/api/sessions.js): startPracticeSession() |
+| 2. Validate access/input | Require authenticated Student, CSRF and the selected strict mode request shape. | [sessions/routes.js](../server/src/modules/sessions/routes.js): sessionRoutes(), POST handler; [shared/session.js](../packages/shared/src/session.js): startSessionSchema |
+| 3. Read policy/evidence | Load prototype settings; briefly lock user and read active account, target/timezone, key groups and due reviews. | [sessions/service.js](../server/src/modules/sessions/service.js): start(); [stats/service.js](../server/src/modules/stats/service.js): ensureKeyProgress(); [db/transaction.js](../server/src/db/transaction.js): transaction() |
+| 4. Produce and validate text | Build and validate fixed placement/review text, or build a feasible spec and validate curated-word/constrained-drill fallback before creating the session. | [buildSpec.js](../server/src/modules/adaptive/buildSpec.js), [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js), [validator.js](../server/src/modules/generation/validator.js), [sessions/service.js](../server/src/modules/sessions/service.js) |
+| 5. Capture assignment | Save owner, exact text, mode/version/target/timezone rules, generation snapshot, settings reference and expiry. | Sessions service: start() → database.typingSession.create() |
 | 6. Check response | Validate assignment DTO before the page uses it. | [api/client.js](../client/src/api/client.js): request(); [shared/session.js](../packages/shared/src/session.js): sessionAssignmentSchema |
 | 7. Enter typing | Keep the full assignment in the owner-scoped controller; the router navigates to /typing. | [router.jsx](../client/src/app/router.jsx): launchTyping(), AuthenticatedLayout(); [TypingSessionPage.jsx](../client/src/features/typing/pages/TypingSessionPage.jsx): TypingSessionPage() |
 
 **Current limits:**
 
-- Practice is the only server mode implemented.
+- All six session modes have backend lifecycle support; the browser currently wires only practice.
 - Missing settings/unlocked content returns CONTENT_NOT_READY, not an empty exercise.
 - No LLM/cache orchestrator is called by current start().
 - Router source='server' means API-backed; assignment source='fallback' describes text generation.
 - [useTypingSession.js](../client/src/features/typing/hooks/useTypingSession.js) owns one controller above routes. [sessionController.js](../client/src/features/typing/sessionController.js): startPractice() prevents duplicate pending starts; restart() confirms abandonment before replacement.
 - Reload stores only owner/session IDs in tab storage. recover() retrieves real owned status; [SessionRecovery.jsx](../client/src/features/typing/components/SessionRecovery.jsx) explains lost typing progress. Completed results recover directly; unfinished attempts require explicit abandon/restart.
-- Planned lesson/placement/review/test modes must reuse this lifecycle with reviewed mode rules.
+- Placement, standalone key-group lesson, practice, due review, timed and certified modes now reuse this lifecycle with captured rules. Course-linked lesson context and certificate issuance remain separate feature work.
 
 ### 6.7 While the student types — current
 
@@ -686,7 +690,7 @@ Start practice
 
 **Sample result:** handleComplete() takes its isFixture branch and uses computeOfficialResults() locally with sample:true. Despite that helper's name, this result is not server-authoritative.
 
-**Remaining debt:** browser formula copies and sample views are not completion evidence for real scoring, review/tests, certificates, forum or admin APIs.
+**Remaining debt:** browser formula copies and sample views are not completion evidence for frontend mode integration, certificate issuance, forum or full admin APIs.
 
 ### 6.8 Submitting, replaying and committing a real result — current
 
@@ -757,7 +761,7 @@ Captured events
 | Replayed events → per-key evidence | Attempts, errors and eligible latency samples | [scoring/replay.js](../server/src/modules/scoring/replay.js): replay() |
 | New evidence + old statistics → mastery/unlocks | Captured policy and raw-accuracy gate | [stats/service.js](../server/src/modules/stats/service.js): updateKeyProgress(); [adaptive/mastery.js](../server/src/modules/adaptive/mastery.js): updateKeyEvidence(), eligibleUnlocks() |
 | Saved evidence → next recommendation | Current prototype recommendation rules | [path/recommend.js](../server/src/modules/path/recommend.js): recommendNext() |
-| Eligible keys/evidence → next text | Key weighting and fallback generation | [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js): keyWeight(), generatePracticeText() |
+| Eligible keys/evidence → next text | Build a versioned spec, generate curated text or constrained drills, and validate before assignment | [buildSpec.js](../server/src/modules/adaptive/buildSpec.js), [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js), [validator.js](../server/src/modules/generation/validator.js) |
 
 Pure rules receive explicit state/settings/time/randomness. They do not fetch database settings or call integrations themselves.
 
@@ -778,23 +782,24 @@ Official submission → shared skill update + enrollment progress + reward commi
 
 **Required distinctions:** shared skill evidence vs enrollment progress; placement exemption vs mastery vs completion. Reused evidence must not award XP twice. Existing enrollments stay pinned; archive blocks new enrollments without discarding agreed history/access.
 
-#### Planned text-generation flow
+#### Current fallback text-generation flow
 
 ~~~text
-Approved learning objective
-  → feasible exercise specification
-  → matching validated cache / reviewed LLM-and-fallback policy
-  → validate alphabet, coverage, length and content
-  → persist exact assignment text
+Adaptive focus + eligible keys
+  → feasible, versioned exercise specification
+  → compatible curated words, otherwise constrained drills
+  → validate alphabet, coverage, length, whitespace and blocked tokens
+  → persist exact assignment text and generation metadata
 ~~~
 
-| Boundary | Responsibility | Reserved location — not implemented |
+| Boundary | Responsibility | Current location/status |
 | --- | --- | --- |
-| Orchestration | Choose source; enforce feasibility, cache/version and validation rules. | [generation/service.js](../server/src/modules/generation/service.js), [feasibility.js](../server/src/modules/generation/feasibility.js), [validator.js](../server/src/modules/generation/validator.js), [cache.js](../server/src/modules/generation/cache.js) |
-| External LLM | Server-only provider call, bounded request and untrusted response handling. | [llm/client.js](../server/src/integrations/llm/client.js), [prompts.js](../server/src/integrations/llm/prompts.js), [schemas.js](../server/src/integrations/llm/schemas.js) |
-| Existing fallback | Produce text using eligible keys; integrate with the reviewed source-validation pipeline. | [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js): generatePracticeText() is implemented |
+| Specification and validation | Rebuild impossible focus items with recorded relaxations; validate all assigned exercise text against the effective alphabet and content policy. | [buildSpec.js](../server/src/modules/adaptive/buildSpec.js), [feasibility.js](../server/src/modules/generation/feasibility.js), [validator.js](../server/src/modules/generation/validator.js): implemented |
+| Reviewed content | Load schemas and references, check group graphs and prove a usable deterministic fallback per group. | [content.js](../server/src/modules/generation/content.js), [validate-content.js](../server/src/scripts/validate-content.js): implemented |
+| Fallback | Try compatible reviewed words, then constrained drills; fail closed if neither validates. | [fallbackGenerator.js](../server/src/modules/generation/fallbackGenerator.js): implemented |
+| External LLM and compatible cache | Server-only provider call, bounded request, untrusted response handling and version-aware cache. | [llm/client.js](../server/src/integrations/llm/client.js), [cache.js](../server/src/modules/generation/cache.js): not implemented |
 
-The LLM supplies text only. It cannot award XP, unlock lessons, score sessions or issue certificates. Exact generation/course DTOs and cache policy still require review.
+The LLM supplies text only. It cannot award XP, unlock lessons, score sessions or issue certificates. Stored generation metadata does not change the assignment response contract. Course-specific generation constraints remain future work.
 
 ### 6.11 Other feature flows and integration boundaries
 
@@ -901,21 +906,21 @@ Deployment: run committed migrations in a controlled release step, configure HTT
 
 Tests should establish behaviour rather than mirror file structure. Record requirement coverage and evidence using [testing.md](testing.md).
 
-## Course expansion architecture — approved, placeholders only
+## Course expansion architecture — approved model, student API slice implemented
 
-[SRS section 9.6](srs.md#course-proposal) and [decision 0008](decisions.md#0008) define the approved course behavior. The owner authorized folders and comment-only files for frontend, backend and shared contracts; no runtime implementation is authorized in this task. The trees above show their canonical paths. Course files have no exports and must not be imported until implemented. No Prisma models/migrations, package exports, routes, navigation, dependencies or seed behavior were changed.
+[SRS section 9.6](srs.md#course-proposal) and [decision 0008](decisions.md#0008) define the approved course behavior. Runtime student catalog, detail, enrollment, enrollment-list and owned-snapshot routes are implemented in `modules/courses/`, backed by immutable version snapshots and user-owned enrollment rows. The migration adds no course content. Admin authoring/publication, lesson progress writes, course-linked sessions, objective completion and reviewed content import remain future work. See the API contract for the current boundary and unresolved policy choices.
 
-Use `modules/courses/` for catalog, authoring, publication, enrollment and progress; retain one `sessions/` lifecycle, adaptive/scoring/generation engine and existing integrations. Student course pages live in `features/courses/`; admin course pages live in `features/admin/courses/`. Existing `features/learning-path/LearningPath.jsx`, `features/admin/AdminView.jsx`, typing components, dictionaries and preferences are preserved; reuse/refactor them only in a later authorized implementation. Catalog/enrollment state belongs in remote-data hooks, not another course Context. Agree exact shared schemas before wiring APIs, hooks and pages. Content under `prisma/content/courses/` remains unseeded until its format/importer is reviewed.
+Use `modules/courses/` for catalog, authoring, publication, enrollment and progress; retain one `sessions/` lifecycle, adaptive/scoring/generation engine and existing integrations. Student course pages live in `features/courses/`; admin course pages live in `features/admin/courses/`. Existing `features/learning-path/LearningPath.jsx`, `features/admin/AdminView.jsx`, typing components, dictionaries and preferences are preserved; course catalog/enrollment pages now use shared schemas and remote-data hooks. There is not yet a course-path screen or admin API. Content under `prisma/content/courses/` remains unseeded until its format/importer and course outlines are reviewed.
 
-Concepts to review before writing the Prisma schema:
+Implemented course persistence and remaining design gates:
 
 | Concept | Responsibility |
 | --- | --- |
 | Course | Stable identity, catalog metadata and archival state |
-| CourseVersion | Immutable published curriculum snapshot; editable draft successor |
-| Unit / Lesson / LessonPrerequisite | Version-owned order, objectives, permitted activity rules and acyclic dependencies |
-| Enrollment | User, captured course version, start/completion and resume state |
-| LessonProgress / exemption evidence | Enrollment-owned status, objective evaluation, provenance and contributing sessions |
+| CourseVersion | Published-version snapshot stored as JSON; admin draft/successor workflow is not implemented |
+| Unit / Lesson / LessonPrerequisite | Preview data is nested in the version snapshot; normalized authoring/prerequisite graph is not implemented |
+| Enrollment | User and captured course version with idempotent same-version retry; cross-version enrollment policy remains open |
+| LessonProgress / exemption evidence | Not implemented; lesson completion/evaluation awaits BE-13/14 policy and session integration |
 | Shared KeyStat / PairStat and reviews | Existing user-level evidence; not copied into each enrollment |
 
 Course-linked assignments capture enrollment/version/lesson identity and effective constraints alongside the existing text, settings and engine/scoring versions. Generic practice and standalone tests remain possible without enrollment. The server derives valid relationships from the owned enrollment; never trust a client-supplied course/version/lesson combination. Course eligibility and shared skill state are read under the existing submission concurrency strategy; result, learning evidence, lesson progress and qualifying rewards commit atomically and replay safely. Changing or selecting another course cannot alter a running assignment. Email, LLM and PDF work stay outside that transaction.

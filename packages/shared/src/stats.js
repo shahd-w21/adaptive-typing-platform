@@ -5,6 +5,9 @@
  * server-side reporting endpoints and validated client-side filtering.
  */
 import { z } from 'zod';
+import { keyStatSchema } from './dashboard.js';
+
+export { keyStatSchema };
 
 const count = z.number().int().nonnegative();
 const metric = z.number().finite().nonnegative().nullable();
@@ -31,19 +34,6 @@ export function isLearningMode(mode) {
 export function isAssessmentMode(mode) {
   return ASSESSMENT_MODES.includes(mode);
 }
-
-/** Per-key evidence record; null accuracy/avgMs means unavailable, never zero. */
-export const keyStatSchema = z.object({
-  key: z.string().length(1),
-  status: z.enum(['locked', 'in_progress', 'mastered']),
-  accuracy,
-  avgMs: metric,
-  attempts: count,
-  latencySamples: count,
-  sessions: count,
-  reviewDue: z.boolean().optional(),
-  nextReviewDate: z.string().nullable().optional(),
-});
 
 /** Tracked letter pair evidence record (SRS 9.1). */
 export const pairStatSchema = z.object({
@@ -136,3 +126,9 @@ export const progressFiltersSchema = z
     pageSize: z.number().int().positive().max(100).default(10),
   })
   .strict();
+
+/** Response DTO for the admin access probe (GET /admin/ping). */
+export const adminPingResponseSchema = z.object({
+  message: z.string(),
+});
+

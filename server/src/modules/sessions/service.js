@@ -1,25 +1,37 @@
 /**
  * Session service coordinating assignments, replays, official scoring and results.
- * Supports practice and placement modes (SRS Section 8.3, SYS-16, SYS-60).
+ * Owns validated assignment capture and the atomic result lifecycle for every SRS mode.
  */
 
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError } from '../../middleware/validate.js';
 import { transaction } from '../../db/transaction.js';
-import {
-  ensureKeyProgress,
-  updateKeyProgress,
-  applyPlacementUnlocks,
-} from '../stats/service.js';
-import { generatePracticeText, keyWeight } from '../generation/fallbackGenerator.js';
-import { replay } from '../scoring/replay.js';
+import { ensureKeyProgress, updateKeyProgress } from '../stats/service.js';
+import { updateKeyEvidence } from '../adaptive/mastery.js';
+import { buildLengthWindow, buildSpec } from '../adaptive/buildSpec.js';
+import { computeAdaptiveProfile } from '../adaptive/difficulty.js';
+import { getValidatedContent, validateContentBundle } from '../generation/content.js';
+import { keyWeight, selectPracticeFocus } from '../generation/fallbackGenerator.js';
+import { createGenerationService } from '../generation/service.js';
+import { validateExerciseText } from '../generation/validator.js';
+import { scoreSession, SCORING_VERSION } from '../scoring/scoreSession.js';
 import { rewards } from '../gamification/rules.js';
 import {
-  evaluatePlacementEvidence,
-  getPlacementPassage,
-  checkReassessmentEligibility,
-} from '../adaptive/placement.js';
+  CONTENT_VALIDATION_VERSION,
+  GENERATION_SPEC_VERSION,
+  LENGTH_TOLERANCE,
+  modePolicyFor,
+  SESSION_MODE_POLICY_VERSION,
+} from '@typeflow/shared';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CERTIFIED_DURATION_MS = 3 * 60 * 1000;
+const CERTIFIED_MIN_NET_WPM = 30;
+const CERTIFIED_MIN_RAW_ACCURACY = 95;
+const REVIEW_INTERVAL_DAYS = [1, 3, 7, 14, 30];
+const TIMED_TEXT_MARGIN = 1.15;
+const MAX_SESSION_KEYSTROKES = 10_000;
 
 const policySchema = z.object({
   accuracyGate: z.number().min(0).max(100),
@@ -39,136 +51,367 @@ const policySchema = z.object({
   sessionExpiryMs: z.number().positive(),
 });
 
+/**
+ * Resolves the validated content bundle used by generation. Tests may inject a
+ * raw bundle; it is validated with the same rules used at startup so broken
+ * content fails closed before a session is created.
+ */
+async function resolveContent(content) {
+  if (!content) {
+    return getValidatedContent();
+  }
+  if (content.bundle && content.keyGroups && content.groups) {
+    return content;
+  }
+  const validation = validateContentBundle(content);
+  if (!validation.ok) {
+    throw new HttpError(
+      503,
+      'CONTENT_NOT_READY',
+      `Content validation failed: ${validation.errors.map(error => error.message).join('; ')}`,
+    );
+  }
+  return {
+    version: content.version,
+    bundle: content,
+    keyGroups: content.keyGroups,
+    themes: content.themes,
+    wordLists: content.wordLists,
+    blockedWords: content.blockedWords,
+    groups: validation.groups,
+  };
+}
+
+/**
+ * Captures the effective generation contract inside persisted session rules.
+ * The snapshot is intentionally private to storage; the assignment DTO remains
+ * unchanged while later result review can identify its validation policy.
+ */
+function generationMetadata(spec, contentVersion, source, relaxations) {
+  return {
+    specVersion: GENERATION_SPEC_VERSION,
+    contentVersion,
+    validationVersion: CONTENT_VALIDATION_VERSION,
+    source,
+    relaxations,
+    focusKeys: spec.focusKeys,
+    focusPairs: spec.focusPairs,
+    difficulty: spec.difficulty,
+    themeId: spec.themeId,
+    wordListIds: spec.wordListIds,
+    length: spec.length,
+  };
+}
+
+/** Creates the shared session lifecycle with injectable time, randomness and content. */
 export function createSessionService({
   database,
   now = () => new Date(),
   random = Math.random,
+  content = null,
+  config = {},
+  llmClient = null,
 }) {
+  const generationService = createGenerationService({
+    database,
+    config,
+    llmClient: llmClient ?? undefined,
+    now,
+    random,
+  });
   return {
-    async start(user, options = {}) {
-      const mode = options?.mode ?? 'practice';
-      const settings = await database.settingVersion.findUnique({
-        where: { id: 'teammate-migration-v1' },
-      });
+    /**
+     * Builds an assignment from current owned state and captures mode rules.
+     * @param {{id: string}} user Authenticated student whose assignment is created.
+     * @param {{mode: string, durationSeconds?: number}} input Validated start request.
+     * @returns {Promise<object>} Server-issued assignment DTO.
+     * @throws {HttpError} When policy, content, placement or review state blocks start.
+     */
+    async start(user, input = { mode: 'practice' }) {
+      const settings = await database.settingVersion.findUnique({ where: { id: 'teammate-migration-v1' } });
       const parsed = policySchema.safeParse(settings?.values);
-      if (!parsed.success) {
-        throw new HttpError(
-          503,
-          'CONTENT_NOT_READY',
-          'Run the development seed or review the practice policy',
-        );
-      }
-
-      const rules = {
-        ...parsed.data,
-        targetWpm: user.targetWpm,
-        timezone: user.timezone,
-      };
-
-      // 1. Placement Mode (SYS-16, SYS-60, SRS 8.3)
-      if (mode === 'placement') {
-        // Enforce reattempt cooldown if user previously completed placement
-        if (user.placementDone && user.lastPlacementAt) {
-          const eligibility = checkReassessmentEligibility({
-            lastPlacementAt: user.lastPlacementAt,
-            now: now(),
-          });
-          if (!eligibility.allowed) {
-            throw new HttpError(429, 'PLACEMENT_COOLDOWN_ACTIVE', eligibility.reason);
-          }
-        }
-
-        // Broad diagnostic text covering all 26 letters (assessment alphabet exception)
-        const text = getPlacementPassage();
-        const startedAt = now();
-        // SRS 8.3: No pause in placement mode!
-        const placementRules = { ...rules, pauseAllowed: false };
-
-        const session = await database.typingSession.create({
-          data: {
-            userId: user.id,
-            mode: 'placement',
-            text,
-            rules: placementRules,
-            settingsId: settings.id,
-            startedAt,
-            expiresAt: new Date(startedAt.getTime() + rules.sessionExpiryMs),
-          },
-        });
-
-        return {
-          sessionId: session.id,
-          mode: 'placement',
-          text,
-          source: session.source,
-          issuedAt: session.startedAt,
-          expiresAt: session.expiresAt,
-          rules: {
-            pauseAllowed: false,
-            eventVersion: 1,
-            settingsVersion: settings.id,
-            targetWpm: rules.targetWpm,
-          },
-        };
-      }
-
-      // 2. Practice Mode
-      const keys = await transaction(database, async (tx) => {
+      if (!parsed.success) throw new HttpError(503, 'CONTENT_NOT_READY', 'Run the development seed or review the practice policy');
+      const contentBundle = await resolveContent(content);
+      const startState = await transaction(database, async tx => {
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+        const currentUser = await tx.user.findUnique({ where: { id: user.id } });
+        if (!currentUser?.isActive) throw new HttpError(401, 'UNAUTHENTICATED', 'Account unavailable');
         await ensureKeyProgress(tx, user.id);
-        return tx.keyStat.findMany({
-          where: {
-            userId: user.id,
-            status: { in: ['in_progress', 'mastered'] },
-          },
+        const allKeys = await tx.keyStat.findMany({
+          where: { userId: user.id, status: { in: ['in_progress', 'mastered'] } },
           orderBy: { key: 'asc' },
         });
+        const groups = await tx.keyGroup.findMany({
+          where: { isActive: true },
+          orderBy: { id: 'asc' },
+        });
+        const dueReviews = await tx.keyStat.findMany({
+          where: {
+            userId: user.id,
+            status: 'mastered',
+            nextReviewAt: { lte: now() },
+          },
+          orderBy: [{ nextReviewAt: 'asc' }, { key: 'asc' }],
+        });
+        const recentSession = await tx.typingSession.findFirst({
+          where: { userId: user.id },
+          orderBy: { startedAt: 'desc' },
+          select: { text: true },
+        });
+        let courseInfo = null;
+        if (input.enrollmentId && input.lessonId) {
+          const enrollment = await tx.courseEnrollment.findFirst({
+            where: { id: input.enrollmentId, userId: user.id },
+            include: { courseVersion: true },
+          });
+          if (!enrollment) {
+            throw new HttpError(404, 'NOT_FOUND', 'Enrollment not found');
+          }
+          const units = Array.isArray(enrollment.courseVersion.units)
+            ? enrollment.courseVersion.units
+            : [];
+          const lesson = units
+            .flatMap(unit => Array.isArray(unit.lessons) ? unit.lessons : [])
+            .find(item => item.id === input.lessonId);
+          if (!lesson) {
+            throw new HttpError(404, 'NOT_FOUND', 'Lesson not found');
+          }
+          const tags = Array.isArray(enrollment.courseVersion.tags)
+            ? enrollment.courseVersion.tags.map(String)
+            : [];
+          courseInfo = {
+            level: enrollment.courseVersion.level,
+            keysIntroduced: Array.isArray(lesson.keysIntroduced) ? lesson.keysIntroduced.map(String) : [],
+            context: {
+              versionId: enrollment.courseVersionId,
+              lessonId: lesson.id,
+              ...(enrollment.courseVersion.topic ? { topic: enrollment.courseVersion.topic } : {}),
+              ...(tags.length > 0 ? { tags } : {}),
+            },
+          };
+        }
+        return {
+          allKeys,
+          groups,
+          dueReviews,
+          recentText: recentSession?.text ?? null,
+          courseInfo,
+          placementDone: currentUser.placementDone,
+          targetWpm: currentUser.targetWpm,
+          timezone: currentUser.timezone,
+        };
       });
-
-      if (!keys.length) {
-        throw new HttpError(
-          503,
-          'CONTENT_NOT_READY',
-          'No unlocked curriculum is available',
+      let selectedKeys = startState.allKeys;
+      let modeFields = {};
+      let text;
+      let durationMs;
+      let generation = null;
+      let sessionSource = 'fallback';
+      let generatedAttempts = [];
+      if (input.mode === 'placement') {
+        if (startState.placementDone) {
+          throw new HttpError(409, 'PLACEMENT_UNAVAILABLE', 'Placement has already been completed');
+        }
+        selectedKeys = [...'abcdefghijklmnopqrstuvwxyz'].map(key => ({ key, accuracy: null, avgMs: null, status: 'in_progress' }));
+      } else if (input.mode === 'lesson') {
+        if (startState.courseInfo) {
+          const scoped = startState.courseInfo.keysIntroduced.length > 0
+            ? startState.allKeys.filter(row => startState.courseInfo.keysIntroduced.includes(row.key))
+            : [];
+          selectedKeys = scoped.length > 0 ? scoped : startState.allKeys;
+          modeFields = {
+            enrollmentId: input.enrollmentId,
+            lessonId: input.lessonId,
+          };
+        } else {
+          const group = startState.groups.find(candidate => [...candidate.keys].some(key =>
+            startState.allKeys.some(row => row.key === key && row.status === 'in_progress')));
+          if (!group) throw new HttpError(503, 'CONTENT_NOT_READY', 'No lesson group is available');
+          selectedKeys = startState.allKeys.filter(row => group.keys.includes(row.key) && row.status === 'in_progress');
+          modeFields = { lessonGroupId: group.id };
+        }
+      } else if (input.mode === 'review') {
+        if (!startState.dueReviews.length) {
+          throw new HttpError(409, 'NO_REVIEWS_DUE', 'There are no mastered keys due for review');
+        }
+        selectedKeys = startState.dueReviews;
+        modeFields = { reviewKeys: selectedKeys.map(row => row.key) };
+      } else if (input.mode === 'timed') {
+        durationMs = input.durationSeconds * 1000;
+      } else if (input.mode === 'certified') {
+        durationMs = CERTIFIED_DURATION_MS;
+        modeFields = {
+          certifiedMinNetWpm: CERTIFIED_MIN_NET_WPM,
+          certifiedMinRawAccuracy: CERTIFIED_MIN_RAW_ACCURACY,
+        };
+      }
+      if (input.mode !== 'placement' && !selectedKeys.length) {
+        throw new HttpError(503, 'CONTENT_NOT_READY', 'No unlocked curriculum is available');
+      }
+      if (input.mode === 'practice' || input.mode === 'lesson') {
+        modeFields.focusKeys = selectPracticeFocus(
+          selectedKeys,
+          startState.targetWpm,
+          input.mode === 'practice' ? startState.dueReviews : [],
         );
       }
-
-      const text = generatePracticeText(
-        keys.map((row) => ({
-          key: row.key,
-          weight: keyWeight(row, rules.targetWpm),
-        })),
-        random,
-      );
-      const startedAt = now();
-      const session = await database.typingSession.create({
-        data: {
+      if (input.mode === 'review') {
+        // Repeated same-key runs guarantee enough observations for the review
+        // gate while retaining eligible within-key latency samples.
+        text = selectedKeys.map(row => row.key.repeat(6)).join(' ');
+      } else if (input.mode === 'placement') {
+        text = 'abcdefghijklmnopqrstuvwxyz'.repeat(10);
+      } else {
+        const requiredChars = durationMs
+          ? Math.ceil((durationMs / 60_000) * parsed.data.maxWpm * 5 * TIMED_TEXT_MARGIN)
+          : undefined;
+        // Timed passages must reach the duration-derived minimum, so the window
+        // is asymmetric: no downward tolerance and a small upward margin.
+        const length = requiredChars
+          ? {
+            target: requiredChars,
+            min: requiredChars,
+            max: Math.ceil(requiredChars * (1 + LENGTH_TOLERANCE)),
+            tolerance: LENGTH_TOLERANCE,
+          }
+          : undefined;
+        const allowedCharacters = [...new Set([
+          ...selectedKeys.map(row => row.key),
+          ' ',
+        ])];
+        const adaptive = computeAdaptiveProfile({
+          keys: selectedKeys,
+          targetWpm: startState.targetWpm,
+          courseLevel: startState.courseInfo?.level ?? null,
+        });
+        const built = buildSpec({
+          mode: input.mode,
+          allowedCharacters,
+          focusKeys: modeFields.focusKeys ?? [],
+          difficulty: adaptive.difficulty,
+          length: length ?? buildLengthWindow(adaptive.targetLength),
+          wordListIds: contentBundle.wordLists.map(list => list.id),
+          course: startState.courseInfo?.context ?? null,
+          settingsVersion: settings.id,
+          engineVersion: 'teammate-migration-v1',
+          contentVersion: contentBundle.version,
+          validationVersion: CONTENT_VALIDATION_VERSION,
+          themes: contentBundle.themes,
+          wordLists: contentBundle.wordLists,
+        });
+        if (!built.ok) {
+          throw new HttpError(
+            503,
+            'CONTENT_NOT_READY',
+            `Generation specification is not feasible: ${built.errors.map(error => error.message).join('; ')}`,
+          );
+        }
+        const generated = await generationService.generateForSpec({
+          spec: built.spec,
+          keys: selectedKeys.map(row => ({
+            key: row.key,
+            weight: keyWeight(row, startState.targetWpm),
+          })),
+          wordLists: contentBundle.wordLists,
+          blockedWords: contentBundle.blockedWords,
           userId: user.id,
-          mode: 'practice',
+          recentText: startState.recentText,
+          relaxations: built.relaxations,
+        });
+        text = generated.text;
+        sessionSource = generated.source;
+        generatedAttempts = generated.attempts;
+        generation = generationMetadata(
+          built.spec,
+          contentBundle.version,
+          generated.strategy,
+          generated.relaxations,
+        );
+      }
+      if (input.mode === 'placement' || input.mode === 'review') {
+        const fixedTextLength = [...text].length;
+        const built = buildSpec({
+          mode: input.mode,
+          allowedCharacters: [...new Set([
+            ...selectedKeys.map(row => row.key),
+            ' ',
+          ])],
+          focusKeys: input.mode === 'review' ? modeFields.reviewKeys : [],
+          difficulty: 1,
+          length: {
+            target: fixedTextLength,
+            min: fixedTextLength,
+            max: fixedTextLength,
+            tolerance: 0,
+          },
+          settingsVersion: settings.id,
+          engineVersion: 'teammate-migration-v1',
+          contentVersion: contentBundle.version,
+          validationVersion: CONTENT_VALIDATION_VERSION,
+        });
+        if (!built.ok) {
+          throw new HttpError(
+            503,
+            'CONTENT_NOT_READY',
+            `Generation specification is not feasible: ${built.errors.map(error => error.message).join('; ')}`,
+          );
+        }
+        const validation = validateExerciseText(
           text,
-          rules,
-          settingsId: settings.id,
-          startedAt,
-          expiresAt: new Date(startedAt.getTime() + rules.sessionExpiryMs),
-        },
-      });
-
-      return {
-        sessionId: session.id,
-        mode: session.mode,
-        text,
-        source: session.source,
-        issuedAt: session.startedAt,
-        expiresAt: session.expiresAt,
+          built.spec,
+          { blockedWords: contentBundle.blockedWords },
+        );
+        if (!validation.ok) {
+          throw new HttpError(
+            503,
+            'CONTENT_NOT_READY',
+            `Assigned text failed validation: ${validation.errors.map(error => error.message).join('; ')}`,
+          );
+        }
+        generation = generationMetadata(
+          built.spec,
+          contentBundle.version,
+          'fixed',
+          built.relaxations,
+        );
+      }
+      const rules = {
+        ...parsed.data,
+        scoringVersion: SCORING_VERSION,
+        targetWpm: startState.targetWpm,
+        timezone: startState.timezone,
+        modePolicyVersion: SESSION_MODE_POLICY_VERSION,
+        maxKeystrokes: durationMs ? MAX_SESSION_KEYSTROKES : parsed.data.maxKeystrokes,
+        ...(durationMs ? { durationMs } : {}),
+        ...modeFields,
+        ...(generation ? { generation } : {}),
+      };
+      const startedAt = now();
+      const session = await database.typingSession.create({ data: { userId: user.id, mode: input.mode, text, source: sessionSource, rules, settingsId: settings.id, startedAt,
+        expiresAt: new Date(startedAt.getTime() + rules.sessionExpiryMs) } });
+      await generationService.attachSessionAttempts(generatedAttempts, session.id);
+      return { sessionId: session.id, mode: session.mode, text, source: session.source, issuedAt: session.startedAt, expiresAt: session.expiresAt,
         rules: {
-          pauseAllowed: true,
+          modePolicyVersion: SESSION_MODE_POLICY_VERSION,
+          pauseAllowed: modePolicyFor(input.mode).pauseAllowed,
           eventVersion: 1,
+          scoringVersion: SCORING_VERSION,
           settingsVersion: settings.id,
           targetWpm: rules.targetWpm,
-        },
-      };
+          timezone: rules.timezone,
+          maxKeystrokes: rules.maxKeystrokes,
+          ...(rules.durationMs ? { durationMs: rules.durationMs } : {}),
+          ...modeFields,
+        } };
     },
-
+    /**
+     * Replays and saves one owned session result with mode-scoped learning/rewards.
+     * @param {string} userId Owner UUID.
+     * @param {string} sessionId Session UUID.
+     * @param {{events: object[], finishTimeMs: number}} input Canonical client event log.
+     * @returns {Promise<object>} Saved official result; identical retries return this value.
+     * @throws {HttpError} For ownership, expiry, conflict or replay validation failures.
+     */
     async submit(userId, sessionId, input) {
       const canonical = {
         events: input.events.map((event) => ({
@@ -224,8 +467,19 @@ export function createSessionService({
         }
 
         let score;
+        let modePolicy;
         try {
-          score = replay(session.text, input.events, input.finishTimeMs, rules);
+          modePolicy = modePolicyFor(session.mode);
+          score = scoreSession({
+            text: session.text,
+            events: input.events,
+            finishTimeMs: input.finishTimeMs,
+            rules: {
+              ...rules,
+              mode: session.mode,
+              pauseAllowed: modePolicy.pauseAllowed,
+            },
+          });
         } catch (error) {
           throw new HttpError(422, 'INVALID_SUBMISSION', error.message);
         }
@@ -248,126 +502,44 @@ export function createSessionService({
           throw new HttpError(401, 'UNAUTHENTICATED', 'Account unavailable');
         }
 
-        // ===================================================================
-        // Submission Handling for PLACEMENT Mode (SRS Section 8.3 & SYS-16, 60)
-        // ===================================================================
+        const reviewAssessment = session.mode === 'review'
+          ? assessReview(score.keyStats, rules.reviewKeys ?? [], rules.targetWpm)
+          : null;
+        const passed = session.mode === 'certified'
+          ? score.metrics.netWpm >= rules.certifiedMinNetWpm
+            && score.metrics.rawAccuracy >= rules.certifiedMinRawAccuracy
+          : session.mode === 'review'
+            ? reviewAssessment?.passed ?? false
+            : score.metrics.rawAccuracy >= rules.accuracyGate;
+        const reward = modePolicy.earnsRewards
+          ? rewards(score, { ...user, timezone: rules.timezone }, rules, instant)
+          : { xpEarned: 0, xp: user.xp, level: user.level, streak: user.streak };
+        const keyChanges = modePolicy.updatesLearning
+          ? await updateKeyProgress(tx, userId, score.keyStats, { ...rules, passed }, instant)
+          : session.mode === 'placement'
+            ? await applyPlacementEvidence(tx, userId, score.keyStats, rules, instant)
+            : { mastered: [], unlocked: [] };
+
+        if (session.mode === 'review') {
+          await saveReviewSchedule(tx, userId, reviewAssessment, instant);
+        }
         if (session.mode === 'placement') {
-          const groups = await tx.keyGroup.findMany({
-            where: { isActive: true },
-            orderBy: { id: 'asc' },
-          });
-          const currentStats = await tx.keyStat.findMany({ where: { userId } });
-
-          // Evaluate placement diagnostic evidence
-          const placementDecision = evaluatePlacementEvidence({
-            keySamples: score.keyStats,
-            groups,
-            currentStats,
-            targetWpm: rules.targetWpm,
-          });
-
-          // Unlock eligible groups in database
-          const newlyUnlockedKeys = await applyPlacementUnlocks(
-            tx,
-            userId,
-            placementDecision.eligibleGroupIds,
-          );
-
-          // Update user: mark placementDone
+          await tx.user.update({ where: { id: userId }, data: { placementDone: true } });
+        }
+        if (modePolicy.earnsRewards) {
           await tx.user.update({
             where: { id: userId },
-            data: { placementDone: true },
-          });
-
-          // SRS 8.3: No XP or certificate awarded from placement alone!
-          const result = {
-            sessionId,
-            status: 'completed',
-            mode: 'placement',
-            metrics: score.metrics,
-            passed: true,
-            rewards: [],
-            xpEarned: 0,
-            xp: user.xp,
-            level: user.level,
-            leveledUp: false,
-            streak: user.streak,
-            masteredKeys: [], // Placement never awards mastery
-            unlockedKeys: newlyUnlockedKeys,
-            problemKeys: Object.entries(score.keyStats)
-              .filter(([, stats]) => stats.errors)
-              .map(([key, stats]) => ({
-                key,
-                errors: stats.errors,
-                attempts: stats.attempts,
-                avgMs: stats.timed ? stats.totalMs / stats.timed : null,
-              }))
-              .sort((a, b) => b.errors - a.errors)
-              .slice(0, 5),
-            placementDecision,
-            certificate: null,
-          };
-
-          await tx.typingSession.update({
-            where: { id: sessionId },
             data: {
-              status: 'completed',
-              completedAt: instant,
-              durationMs: score.metrics.activeDurationMs,
-              grossWpm: score.metrics.grossWpm,
-              netWpm: score.metrics.netWpm,
-              rawAccuracy: score.metrics.rawAccuracy,
-              finalAccuracy: score.metrics.finalAccuracy,
-              xpEarned: 0,
-              payloadHash,
-              result,
-              log: {
-                create: {
-                  events: input.events,
-                  expiresAt: new Date(
-                    instant.getTime() + rules.logRetentionDays * 86400000,
-                  ),
-                },
-              },
+              xp: reward.xp,
+              level: reward.level,
+              streak: reward.streak,
+              ...(reward.xpEarned ? { lastPracticeDate: reward.today } : {}),
             },
           });
-
-          return result;
         }
-
-        // ===================================================================
-        // Submission Handling for PRACTICE Mode
-        // ===================================================================
-        const passed = score.metrics.rawAccuracy >= rules.accuracyGate;
-        const reward = rewards(
-          score,
-          { ...user, timezone: rules.timezone },
-          rules,
-          instant,
-        );
-        const keyChanges = await updateKeyProgress(
-          tx,
-          userId,
-          score.keyStats,
-          { ...rules, passed },
-          instant,
-        );
-
-        await tx.user.update({
-          where: { id: userId },
-          data: {
-            xp: reward.xp,
-            level: reward.level,
-            streak: reward.streak,
-            ...(reward.xpEarned ? { lastPracticeDate: reward.today } : {}),
-          },
-        });
-
         if (reward.xpEarned) {
           await tx.dailyActivity.upsert({
-            where: {
-              userId_localDate: { userId, localDate: reward.today },
-            },
+            where: { userId_localDate: { userId, localDate: reward.today } },
             create: {
               userId,
               localDate: reward.today,
@@ -379,7 +551,6 @@ export function createSessionService({
             },
           });
         }
-
         const result = {
           sessionId,
           status: 'completed',
@@ -435,16 +606,53 @@ export function createSessionService({
         return result;
       });
     },
-
+    /**
+     * Abandons a live session only after rechecking ownership and deadline under
+     * the same per-user lock used by submission, so only one terminal path wins.
+     */
     async abandon(userId, sessionId) {
-      const changed = await database.typingSession.updateMany({
-        where: { id: sessionId, userId, status: 'created' },
-        data: { status: 'abandoned' },
+      return transaction(database, async tx => {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+        const session = await tx.typingSession.findFirst({
+          where: { id: sessionId, userId },
+        });
+        const instant = now();
+
+        if (
+          !session ||
+          session.status !== 'created' ||
+          session.expiresAt <= instant
+        ) {
+          throw new HttpError(409, 'SESSION_UNAVAILABLE', 'No active owned session');
+        }
+
+        const changed = await tx.typingSession.updateMany({
+          where: { id: sessionId, userId, status: 'created' },
+          data: { status: 'abandoned' },
+        });
+
+        if (!changed.count) {
+          throw new HttpError(409, 'SESSION_UNAVAILABLE', 'No active owned session');
+        }
+
+        return { status: 'abandoned' };
       });
-      if (!changed.count) {
-        throw new HttpError(409, 'SESSION_UNAVAILABLE', 'No active owned session');
-      }
-      return { status: 'abandoned' };
+    },
+    /** Return a bounded newest-first history containing only the owner's sessions. */
+    async history(userId) {
+      return database.typingSession.findMany({
+        where: { userId },
+        orderBy: { startedAt: 'desc' },
+        take: 100,
+        select: {
+          id: true,
+          mode: true,
+          status: true,
+          netWpm: true,
+          rawAccuracy: true,
+          completedAt: true,
+        },
+      });
     },
 
     async get(userId, id) {
@@ -463,4 +671,110 @@ export function createSessionService({
       );
     },
   };
+}
+
+/** Applies the SRS review coverage and pass thresholds to captured keys. */
+function assessReview(keyStats, reviewKeys, targetWpm) {
+  const latencyLimitMs = (60_000 / (5 * targetWpm)) * 1.2;
+  const results = reviewKeys.map(key => {
+    const sample = keyStats[key] ?? { attempts: 0, errors: 0, totalMs: 0, timed: 0 };
+    const assessable = sample.attempts >= 5 && sample.timed >= 3;
+    const rawAccuracy = sample.attempts
+      ? ((sample.attempts - sample.errors) / sample.attempts) * 100
+      : 0;
+    const meanLatencyMs = sample.timed ? sample.totalMs / sample.timed : null;
+    return {
+      key,
+      assessable,
+      passed: assessable && rawAccuracy >= 97 && meanLatencyMs <= latencyLimitMs,
+    };
+  });
+  return {
+    results,
+    passed: results.length > 0 && results.every(result => result.passed),
+  };
+}
+
+/** Saves placement evidence without mastering keys and skips only qualified groups. */
+async function applyPlacementEvidence(tx, userId, keyStats, rules, instant) {
+  const groups = await tx.keyGroup.findMany({
+    where: { isActive: true },
+    orderBy: { id: 'asc' },
+  });
+  for (const [key, sample] of Object.entries(keyStats)) {
+    const row = await tx.keyStat.findUnique({ where: { userId_key: { userId, key } } });
+    if (!row) continue;
+    const evidence = updateKeyEvidence(row, sample, { ...rules, passed: false });
+    await tx.keyStat.update({
+      where: { userId_key: { userId, key } },
+      data: {
+        attempts: evidence.attempts,
+        latencySamples: evidence.latencySamples,
+        sessions: evidence.sessions,
+        accuracy: evidence.accuracy,
+        avgMs: evidence.avgMs,
+        status: evidence.status,
+        updatedAt: instant,
+      },
+    });
+  }
+
+  const currentStats = await tx.keyStat.findMany({ where: { userId } });
+  const statusByKey = new Map(currentStats.map(row => [row.key, row.status]));
+  const timingLimitMs = (60_000 / (5 * rules.targetWpm)) * 1.2;
+  const unlocked = [];
+  for (const group of groups) {
+    if (group.prerequisiteId === null) continue;
+    const prerequisite = groups.find(candidate => candidate.id === group.prerequisiteId);
+    if (!prerequisite || !prerequisite.keys.split('').every(key => statusByKey.get(key) !== 'locked')) continue;
+    const prerequisiteLetters = prerequisite.keys.split('').filter(key => /^[a-z]$/i.test(key));
+    const demonstrated = prerequisiteLetters.length > 0 && prerequisiteLetters.every(key => {
+      const sample = keyStats[key];
+      return sample
+        && sample.attempts >= 3
+        && sample.errors === 0
+        && sample.timed >= 2
+        && sample.totalMs / sample.timed <= timingLimitMs;
+    });
+    if (!demonstrated) continue;
+    for (const key of group.keys) {
+      const result = await tx.keyStat.updateMany({
+        where: { userId, key, status: 'locked' },
+        data: { status: 'in_progress' },
+      });
+      if (result.count) {
+        unlocked.push(key);
+        statusByKey.set(key, 'in_progress');
+      }
+    }
+  }
+  return { mastered: [], unlocked };
+}
+
+/** Advances passed reviews or resets failed mastered keys without relocking groups. */
+async function saveReviewSchedule(tx, userId, assessment, instant) {
+  for (const result of assessment.results) {
+    if (!result.assessable) continue;
+    if (!result.passed) {
+      await tx.keyStat.update({
+        where: { userId_key: { userId, key: result.key } },
+        data: { status: 'in_progress', reviewStage: 0, lastReviewAt: instant, nextReviewAt: null },
+      });
+      continue;
+    }
+    const current = await tx.keyStat.findUnique({
+      where: { userId_key: { userId, key: result.key } },
+      select: { reviewStage: true },
+    });
+    const stage = Math.min(current.reviewStage + 1, REVIEW_INTERVAL_DAYS.length - 1);
+    const intervalDays = REVIEW_INTERVAL_DAYS[stage];
+    await tx.keyStat.update({
+      where: { userId_key: { userId, key: result.key } },
+      data: {
+        reviewStage: stage,
+        lastReviewAt: instant,
+        nextReviewAt: new Date(instant.getTime() + intervalDays * DAY_MS),
+      },
+    });
+  }
 }

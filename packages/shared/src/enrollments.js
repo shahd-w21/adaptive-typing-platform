@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  courseDetailSchema,
+  coursePathResponseSchema,
+  courseSummarySchema,
+} from './courses.js';
 
 export const enrollmentStatusSchema = z.enum(['active', 'completed', 'paused']);
 
@@ -13,6 +18,7 @@ export const enrollmentSummarySchema = z.object({
   progressPercent: z.number().min(0).max(100),
   completedLessonsCount: z.number().int().nonnegative(),
   totalLessonsCount: z.number().int().nonnegative(),
+  course: courseSummarySchema.optional(),
   currentUnit: z
     .object({
       id: z.string(),
@@ -33,6 +39,10 @@ export const enrollmentSummarySchema = z.object({
 
 export const myEnrollmentsResponseSchema = z.object({
   enrollments: z.array(enrollmentSummarySchema),
+});
+
+export const enrollCourseResponseSchema = z.object({
+  enrollment: enrollmentSummarySchema,
 });
 
 export const enrollCourseRequestSchema = z.object({
@@ -88,4 +98,10 @@ export const reassessmentEligibilitySchema = z.object({
   nextAllowedAt: z.string().nullable().optional(),
   reasonCode: z.string().optional(),
   reason: z.string().optional(),
+});
+
+export const ownedEnrollmentPathResponseSchema = z.object({
+  enrollment: enrollmentSummarySchema,
+  course: courseDetailSchema,
+  path: coursePathResponseSchema,
 });

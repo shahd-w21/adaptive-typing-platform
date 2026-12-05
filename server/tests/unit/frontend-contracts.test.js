@@ -16,16 +16,23 @@ import { toSessionPayload } from '../../../client/src/features/typing/engine/ses
 import { KeystrokeRecorder } from '../../../client/src/features/typing/engine/keystrokeRecorder.js';
 import {
   sessionAssignmentSchema,
+  startSessionSchema,
   sessionResultSchema,
   sessionDetailSchema,
   sessionHistorySchema,
   publicUserSchema,
+  progressResponseSchema,
+  gamificationResponseSchema,
+  adminPingResponseSchema,
+  publicCertificateSchema,
 } from '@typeflow/shared';
 import {
   sessionAssignment,
   sessionResult,
   sessionSubmission,
   sessionHistoryResponse,
+  completedSessions,
+  keyStats,
 } from '../../../client/tests/fixtures/data.js';
 import { studentUser } from '../../../client/tests/fixtures/data.js';
 import { QueryClient } from '@tanstack/react-query';
@@ -313,9 +320,16 @@ test('transport rejects external and unsupported paths and invalid session IDs',
   }
 });
 
-test('current synthetic DTOs match runtime contracts; future modes are not silently accepted', () => {
+test('current and mode-specific session DTOs match the shared contracts', () => {
   publicUserSchema.parse(studentUser);
   sessionAssignmentSchema.parse(sessionAssignment);
+  assert.deepEqual(startSessionSchema.parse({}), { mode: 'practice' });
+  assert.deepEqual(startSessionSchema.parse({ mode: 'timed', durationSeconds: 300 }), {
+    mode: 'timed',
+    durationSeconds: 300,
+  });
+  assert.equal(startSessionSchema.safeParse({ mode: 'timed', durationSeconds: 90 }).success, false);
+  assert.equal(startSessionSchema.safeParse({ mode: 'certified', durationSeconds: 180 }).success, false);
   sessionResultSchema.parse(sessionResult);
   sessionDetailSchema.parse(sessionResult);
   sessionHistorySchema.parse(sessionHistoryResponse);
@@ -323,6 +337,14 @@ test('current synthetic DTOs match runtime contracts; future modes are not silen
     sessionAssignmentSchema.safeParse({ ...sessionAssignment, mode: 'lesson' })
       .success,
     false,
+  );
+  assert.equal(
+    sessionAssignmentSchema.safeParse({
+      ...sessionAssignment,
+      mode: 'lesson',
+      rules: { ...sessionAssignment.rules, lessonGroupId: 1 },
+    }).success,
+    true,
   );
   assert.equal(
     sessionAssignmentSchema.safeParse({
@@ -343,6 +365,47 @@ test('current synthetic DTOs match runtime contracts; future modes are not silen
       ...sessionResult,
       clientScore: 100,
     }).success,
+    false,
+  );
+});
+
+test('current progress, gamification, admin and certificate DTO fixtures parse and reject invalid values', () => {
+  const progress = { sessions: completedSessions, keys: keyStats };
+  const gamification = {
+    xp: studentUser.xp,
+    level: studentUser.level,
+    streak: studentUser.streak,
+    dailyGoal: {
+      goalMinutes: studentUser.dailyGoalMinutes,
+      minutesToday: 0,
+      done: false,
+    },
+  };
+  const adminPing = { message: 'Welcome, admin' };
+  const certificate = {
+    code: 'TF-2026-A1B2C3D4',
+    name: 'Layla Hassan',
+    issueDate: '2026-10-19',
+    netWpm: 42.5,
+    rawAccuracy: 97.2,
+  };
+
+  assert.equal(progressResponseSchema.safeParse(progress).success, true);
+  assert.equal(gamificationResponseSchema.safeParse(gamification).success, true);
+  assert.equal(adminPingResponseSchema.safeParse(adminPing).success, true);
+  assert.equal(publicCertificateSchema.safeParse(certificate).success, true);
+
+  assert.equal(
+    progressResponseSchema.safeParse({ ...progress, sessions: [{ ...completedSessions[0], durationMs: -1 }] }).success,
+    false,
+  );
+  assert.equal(
+    gamificationResponseSchema.safeParse({ ...gamification, dailyGoal: { ...gamification.dailyGoal, minutesToday: -1 } }).success,
+    false,
+  );
+  assert.equal(adminPingResponseSchema.safeParse({ message: 7 }).success, false);
+  assert.equal(
+    publicCertificateSchema.safeParse({ ...certificate, rawAccuracy: 101 }).success,
     false,
   );
 });

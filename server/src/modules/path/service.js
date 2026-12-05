@@ -15,6 +15,7 @@ export function createPathService({ database, now = () => new Date() }) {
 
       const groups = await ensureKeyProgress(tx, user.id);
       const current = await tx.user.findUnique({ where: { id: user.id } });
+      const instant = now();
 
       const rawKeys = await tx.keyStat.findMany({
         where: { userId: user.id },
@@ -27,13 +28,16 @@ export function createPathService({ database, now = () => new Date() }) {
           attempts: true,
           latencySamples: true,
           sessions: true,
+          nextReviewAt: true,
         },
       });
 
-      // Mark reviewDue per SYS-23 (false by default unless overdue)
-      const keys = rawKeys.map((k) => ({
-        ...k,
-        reviewDue: false,
+      const keys = rawKeys.map(({ nextReviewAt, ...rest }) => ({
+        ...rest,
+        reviewDue:
+          rest.status === 'mastered' &&
+          nextReviewAt != null &&
+          nextReviewAt <= instant,
       }));
 
       const sessions = await tx.typingSession.findMany({
@@ -54,10 +58,33 @@ export function createPathService({ database, now = () => new Date() }) {
       });
 
       const completedSessions = await tx.typingSession.count({
-        where: { userId: user.id, status: 'completed' },
+        where: {
+          userId: user.id,
+          status: 'completed',
+          mode: { in: ['lesson', 'practice', 'review'] },
+        },
       });
 
-      const today = localDate(now(), current.timezone);
+      const dueReviews = await tx.keyStat.findMany({
+        where: {
+          userId: user.id,
+          status: 'mastered',
+          nextReviewAt: { lte: instant },
+        },
+        orderBy: [{ nextReviewAt: 'asc' }, { key: 'asc' }],
+        select: {
+          key: true,
+          nextReviewAt: true,
+          accuracy: true,
+          avgMs: true,
+          attempts: true,
+          latencySamples: true,
+          sessions: true,
+          status: true,
+        },
+      });
+
+      const today = localDate(instant, current.timezone);
       const activity = await tx.dailyActivity.findUnique({
         where: { userId_localDate: { userId: user.id, localDate: today } },
       });
@@ -88,6 +115,7 @@ export function createPathService({ database, now = () => new Date() }) {
           completedSessions,
           keys,
           targetWpm: current.targetWpm,
+          dueReviews,
         }),
       };
     });

@@ -60,13 +60,22 @@ export async function updateKeyProgress(tx, userId, keyStats, rules, now) {
       continue;
     }
 
+    const updated = updateKeyEvidence(row, sample, rules);
     const data = {
-      ...updateKeyEvidence(row, sample, rules),
+      attempts: updated.attempts,
+      latencySamples: updated.latencySamples,
+      sessions: updated.sessions,
+      accuracy: updated.accuracy,
+      avgMs: updated.avgMs,
+      status: updated.status,
       updatedAt: now,
     };
 
     if (row.status !== 'mastered' && data.status === 'mastered') {
       mastered.push(key);
+      data.reviewStage = 0;
+      data.lastReviewAt = null;
+      data.nextReviewAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     }
 
     await tx.keyStat.update({

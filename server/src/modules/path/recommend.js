@@ -1,10 +1,12 @@
 /**
  * Explainable recommendations for next student activity.
- * Preserves the teammate's baseline placement/practice/timed recommendations,
- * and adds stable reason codes and parameter objects for explainability and localization (SYS-22).
+ * Preserves the teammate's baseline placement/practice/timed recommendations
+ * and focus-key selection, while adding stable reason codes and parameter
+ * objects for explainability and localization (SYS-22).
  */
 
 import { calculateWeakness } from '../adaptive/weakness.js';
+import { selectPracticeFocus } from '../generation/fallbackGenerator.js';
 
 /**
  * Recommends the next learning activity based on learner progress and key statistics.
@@ -13,9 +15,9 @@ import { calculateWeakness } from '../adaptive/weakness.js';
  * @param {boolean} params.placementDone Whether initial placement was completed or skipped.
  * @param {number} params.completedSessions Total completed learning sessions count.
  * @param {Array<Object>} params.keys Array of key statistic records.
- * @param {Array<string>} [params.dueReviews=[]] Optional list of keys due for review.
+ * @param {Array<string|Object>} [params.dueReviews=[]] Optional list of due review keys or rows.
  * @param {number} [params.targetWpm=40] Target typing speed.
- * @returns {Object} Activity recommendation with stable reason code and explanation.
+ * @returns {Object} Activity recommendation with stable reason code, explanation, and focus keys.
  */
 export function recommendNext({
   placementDone,
@@ -34,13 +36,24 @@ export function recommendNext({
     };
   }
 
-  // 2. Overdue reviews take precedence when requested/available (SRS 9.1)
-  if (Array.isArray(dueReviews) && dueReviews.length > 0) {
+  const normalizedDueObjects = Array.isArray(dueReviews)
+    ? dueReviews
+        .map((item) =>
+          typeof item === 'string'
+            ? { key: item, nextReviewAt: null }
+            : item,
+        )
+        .filter((item) => item && typeof item.key === 'string')
+    : [];
+  const dueKeyNames = normalizedDueObjects.map((item) => item.key);
+
+  // 2. Overdue reviews take precedence when due (SRS 9.1)
+  if (dueKeyNames.length > 0) {
     return {
       activity: 'review',
-      reason: `Review due for: ${dueReviews.join(', ')}.`,
+      reason: `Review due for: ${dueKeyNames.join(', ')}.`,
       reasonCode: 'REVIEW_DUE',
-      reasonParams: { keys: dueReviews },
+      reasonParams: { keys: dueKeyNames },
     };
   }
 
@@ -56,6 +69,8 @@ export function recommendNext({
     };
   }
 
+  const focusKeys = selectPracticeFocus(keys, targetWpm, normalizedDueObjects);
+
   // 4. Incomplete/unknown evidence keys -> explore/gather evidence
   const unknown = active.filter(
     (item) => item.accuracy === null || item.avgMs === null,
@@ -67,6 +82,8 @@ export function recommendNext({
       reason: `Collect more evidence for: ${unknownKeys.join(' ')}`,
       reasonCode: 'GATHER_EVIDENCE',
       reasonParams: { keys: unknownKeys },
+      weakestKey: focusKeys[0] ?? unknownKeys[0],
+      focusKeys,
     };
   }
 
@@ -100,5 +117,6 @@ export function recommendNext({
       accuracy: roundedAccuracy,
     },
     weakestKey: weakest.key,
+    focusKeys,
   };
 }

@@ -6,6 +6,7 @@
 import {
   analyticsFiltersSchema,
   analyticsResponseSchema,
+  adminPingResponseSchema,
   adminUserFiltersSchema,
   adminUserListSchema,
   adminUserSchema,
@@ -29,7 +30,8 @@ import { request, ApiError } from './client.js';
  * @returns {Promise<{ message: string }>}
  */
 export const checkAdminAccess = ({ signal } = {}) =>
-  request('/admin/ping', { signal });
+  request('/admin/ping', { signal, responseSchema: adminPingResponseSchema });
+
 
 // ---------------------------------------------------------------------------
 // Draft analytics fixture — used until BE-22 delivers real aggregates

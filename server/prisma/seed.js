@@ -4,10 +4,16 @@ import { loadEnvironment } from '../src/config/env.js';
 import { createDatabase } from '../src/db/prisma.js';
 import { assertLocalDatabase } from '../../scripts/database-target.js';
 import { seedStarter } from '../src/modules/settings/starter.js';
+import { getValidatedContent } from '../src/modules/generation/content.js';
 
-// Public, synthetic development credentials; never provision this account in production.
+// Public, synthetic development credentials; never provision these accounts in production.
 export const developmentAdmin = Object.freeze({
   email: 'admin@typeflow.local',
+  password: 'TypeFlow!',
+});
+
+export const developmentStudent = Object.freeze({
+  email: 'student@typeflow.local',
   password: 'TypeFlow!',
 });
 
@@ -39,6 +45,582 @@ export async function seedDevelopmentAdmin(database, config) {
   return { created: result.count === 1 };
 }
 
+/**
+ * Seed starter published courses for local development only so catalog, tags,
+ * levels, and course-linked adaptive generation can be tested without touching test DBs.
+ */
+export async function seedDevelopmentCourses(database, config) {
+  if (config.NODE_ENV !== 'development') {
+    throw new Error('Default Course seeding requires development mode');
+  }
+
+  const starterCourses = [
+    {
+      slug: 'typing-basics',
+      versionLabel: 'v1.0',
+      title: 'Typing Basics: Home Row & Rhythm',
+      description: 'Build reliable muscle memory on the home row before expanding to upper and lower rows.',
+      level: 'beginner',
+      topic: 'foundations',
+      estimatedHours: 3,
+      keyFocus: 'Home row anchors and core letter reach',
+      tags: ['typing-basics', 'home-row', 'drills'],
+      prerequisites: ['English QWERTY keyboard'],
+      objectives: ['Type home-row and core letter keys accurately without looking at the keyboard'],
+      units: [
+        {
+          id: 'tb-unit-1',
+          unitIndex: 0,
+          title: 'Home Row Anchors',
+          description: 'Master index and middle finger placement',
+          lessonCount: 2,
+          lessons: [
+            {
+              id: 'tb-lesson-1',
+              lessonIndex: 0,
+              title: 'Index Finger Anchors (F and J)',
+              type: 'lesson',
+              keysIntroduced: ['f', 'j', 'd', 'k'],
+            },
+            {
+              id: 'tb-lesson-2',
+              lessonIndex: 1,
+              title: 'Full Home Row Flow',
+              type: 'practice',
+              keysIntroduced: ['a', 's', 'd', 'f', 'j', 'k', 'l', ';'],
+            },
+          ],
+        },
+        {
+          id: 'tb-unit-2',
+          unitIndex: 1,
+          title: 'Top & Bottom Row Reach',
+          description: 'Expand smoothly from home row to common vowels and consonants',
+          lessonCount: 2,
+          lessons: [
+            {
+              id: 'tb-lesson-3',
+              lessonIndex: 0,
+              title: 'Top Row Vowels (E, I, O, U)',
+              type: 'lesson',
+              keysIntroduced: ['e', 'i', 'o', 'u', 'r', 't'],
+            },
+            {
+              id: 'tb-lesson-4',
+              lessonIndex: 1,
+              title: 'Foundations Checkpoint',
+              type: 'checkpoint',
+              keysIntroduced: [],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      slug: 'speed-builders',
+      versionLabel: 'v1.0',
+      title: 'Speed Builders: Cadence & Digraphs',
+      description: 'Reduce hesitation on frequent English letter pairs and sustain higher WPM with clean accuracy.',
+      level: 'intermediate',
+      topic: 'speed',
+      estimatedHours: 4,
+      keyFocus: 'High-frequency bigrams and steady cadence',
+      tags: ['speed', 'rhythm', 'accuracy'],
+      prerequisites: ['Typing Basics or full alphabet familiarity'],
+      objectives: ['Sustain smooth keystroke intervals across common English words'],
+      units: [
+        {
+          id: 'sb-unit-1',
+          unitIndex: 0,
+          title: 'Common Digraphs',
+          description: 'Smooth transitions on frequent letter pairs',
+          lessonCount: 2,
+          lessons: [
+            {
+              id: 'sb-lesson-1',
+              lessonIndex: 0,
+              title: 'Alternating Hand Rhythm',
+              type: 'practice',
+              keysIntroduced: [],
+            },
+            {
+              id: 'sb-lesson-2',
+              lessonIndex: 1,
+              title: 'High-Frequency Word Bursts',
+              type: 'practice',
+              keysIntroduced: [],
+            },
+          ],
+        },
+        {
+          id: 'sb-unit-2',
+          unitIndex: 1,
+          title: 'Sustained Pace',
+          description: 'Hold accuracy under longer passages',
+          lessonCount: 2,
+          lessons: [
+            {
+              id: 'sb-lesson-3',
+              lessonIndex: 0,
+              title: 'Endurance Drill',
+              type: 'review',
+              keysIntroduced: [],
+            },
+            {
+              id: 'sb-lesson-4',
+              lessonIndex: 1,
+              title: 'Speed Checkpoint',
+              type: 'checkpoint',
+              keysIntroduced: [],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      slug: 'numbers-and-symbols',
+      versionLabel: 'v1.0',
+      title: 'Numbers & Everyday Punctuation',
+      description: 'Practice digits, commas, periods, and everyday punctuation without breaking typing flow.',
+      level: 'intermediate',
+      topic: 'numbers_symbols',
+      estimatedHours: 3.5,
+      keyFocus: 'Punctuation and number-row accuracy',
+      tags: ['numbers', 'symbols', 'punctuation'],
+      prerequisites: ['Core letter accuracy >= 92%'],
+      objectives: ['Type everyday punctuation and numeric sequences confidently'],
+      units: [
+        {
+          id: 'ns-unit-1',
+          unitIndex: 0,
+          title: 'Everyday Punctuation',
+          description: 'Periods, commas, apostrophes, and semicolons',
+          lessonCount: 2,
+          lessons: [
+            {
+              id: 'ns-lesson-1',
+              lessonIndex: 0,
+              title: 'Commas, Periods, and Semicolons',
+              type: 'lesson',
+              keysIntroduced: ['.', ',', ';'],
+            },
+            {
+              id: 'ns-lesson-2',
+              lessonIndex: 1,
+              title: 'Sentence Punctuation Flow',
+              type: 'practice',
+              keysIntroduced: [],
+            },
+          ],
+        },
+        {
+          id: 'ns-unit-2',
+          unitIndex: 1,
+          title: 'Number Row Essentials',
+          description: 'Accurate top-row digit reach',
+          lessonCount: 1,
+          lessons: [
+            {
+              id: 'ns-lesson-3',
+              lessonIndex: 0,
+              title: 'Dates & Quantities Checkpoint',
+              type: 'checkpoint',
+              keysIntroduced: [],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      slug: 'writing-stories',
+      versionLabel: 'v1.0',
+      title: 'Writing Stories: Natural Prose & Flow',
+      description: 'Practice typing cohesive short stories and narrative paragraphs at steady speed.',
+      level: 'advanced',
+      topic: 'code_prose',
+      estimatedHours: 5,
+      keyFocus: 'Multi-sentence narrative flow and rhythm',
+      tags: ['stories', 'creative-writing', 'prose'],
+      prerequisites: ['Typing Basics or equivalent letter mastery'],
+      objectives: ['Maintain >=95% accuracy across natural multi-sentence story passages'],
+      units: [
+        {
+          id: 'ws-unit-1',
+          unitIndex: 0,
+          title: 'Short Narrative Scenes',
+          description: 'Everyday scenes and short story openings',
+          lessonCount: 2,
+          lessons: [
+            {
+              id: 'ws-lesson-1',
+              lessonIndex: 0,
+              title: 'Setting the Scene',
+              type: 'practice',
+              keysIntroduced: [],
+            },
+            {
+              id: 'ws-lesson-2',
+              lessonIndex: 1,
+              title: 'Character & Dialogue Flow',
+              type: 'practice',
+              keysIntroduced: [],
+            },
+          ],
+        },
+        {
+          id: 'ws-unit-2',
+          unitIndex: 1,
+          title: 'Extended Storytelling',
+          description: 'Longer natural passages with varied vocabulary',
+          lessonCount: 2,
+          lessons: [
+            {
+              id: 'ws-lesson-3',
+              lessonIndex: 0,
+              title: 'Action & Pacing',
+              type: 'review',
+              keysIntroduced: [],
+            },
+            {
+              id: 'ws-lesson-4',
+              lessonIndex: 1,
+              title: 'Storyteller Checkpoint',
+              type: 'checkpoint',
+              keysIntroduced: [],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+
+  let createdCount = 0;
+  let updatedCount = 0;
+  for (const item of starterCourses) {
+    const course = await database.course.upsert({
+      where: { slug: item.slug },
+      update: {},
+      create: { slug: item.slug },
+    });
+
+    const existingVersion = await database.courseVersion.findUnique({
+      where: {
+        courseId_versionLabel: {
+          courseId: course.id,
+          versionLabel: item.versionLabel,
+        },
+      },
+    });
+
+    const versionData = {
+      title: item.title,
+      description: item.description,
+      level: item.level,
+      topic: item.topic,
+      status: 'published',
+      estimatedHours: item.estimatedHours,
+      keyFocus: item.keyFocus,
+      tags: item.tags,
+      prerequisites: item.prerequisites,
+      objectives: item.objectives,
+      units: item.units,
+    };
+
+    if (existingVersion) {
+      await database.courseVersion.update({
+        where: { id: existingVersion.id },
+        data: versionData,
+      });
+      updatedCount += 1;
+    } else {
+      await database.courseVersion.create({
+        data: {
+          courseId: course.id,
+          versionLabel: item.versionLabel,
+          ...versionData,
+          publishedAt: new Date(),
+        },
+      });
+      createdCount += 1;
+    }
+  }
+
+  return { createdCount, updatedCount };
+}
+
+/**
+ * Seed Theme, Word, BlockedWord, and Badge reference tables for local development.
+ */
+export async function seedDevelopmentCatalogData(database, config) {
+  if (config.NODE_ENV !== 'development') {
+    throw new Error('Development catalog seeding requires development mode');
+  }
+
+  const content = await getValidatedContent();
+  const themeByWordList = new Map();
+  for (const theme of content.themes ?? []) {
+    const savedTheme = await database.theme.upsert({
+      where: { name: theme.label },
+      update: {},
+      create: { name: theme.label },
+    });
+    for (const listId of theme.wordListIds ?? []) {
+      themeByWordList.set(listId, savedTheme.id);
+    }
+  }
+
+  const wordRows = [];
+  for (const list of content.wordLists ?? []) {
+    const themeId = themeByWordList.get(list.id) ?? null;
+    for (const word of list.words ?? []) {
+      wordRows.push({ word, themeId });
+    }
+  }
+  if (wordRows.length > 0) {
+    await database.word.createMany({ data: wordRows, skipDuplicates: true });
+  }
+
+  const blockedRows = (content.blockedWords ?? []).map((word) => ({ word }));
+  if (blockedRows.length > 0) {
+    await database.blockedWord.createMany({ data: blockedRows, skipDuplicates: true });
+  }
+
+  const starterBadges = [
+    { code: 'first_session', name: 'First Steps', description: 'Completed your first typing session.' },
+    { code: 'accuracy_95', name: 'Precision Typist', description: 'Reached 95% or higher raw accuracy.' },
+    { code: 'speed_40_wpm', name: 'Steady Pace', description: 'Reached 40+ net WPM.' },
+    { code: 'streak_3_days', name: 'Consistent Habit', description: 'Practiced for 3 consecutive days.' },
+    { code: 'home_row_master', name: 'Home Row Master', description: 'Mastered all home-row keys.' },
+  ];
+  for (const badge of starterBadges) {
+    await database.badge.upsert({
+      where: { code: badge.code },
+      update: { name: badge.name, description: badge.description },
+      create: badge,
+    });
+  }
+}
+
+/**
+ * Create a verified Demo Student with realistic starter progress, sessions,
+ * badges, certificate, course enrollments, forum activity, and admin audit log.
+ * Preserves existing accounts and progress on repeat runs.
+ */
+export async function seedDevelopmentStudentAndActivity(database, config) {
+  if (config.NODE_ENV !== 'development') {
+    throw new Error('Default Student seeding requires development mode');
+  }
+  assertLocalDatabase(config.DATABASE_URL, 'typeflow_dev');
+
+  const passwordHash = await bcrypt.hash(developmentStudent.password, 10);
+  const result = await database.user.createMany({
+    data: [{
+      email: developmentStudent.email,
+      passwordHash,
+      role: 'STUDENT',
+      isActive: true,
+      emailVerifiedAt: new Date(),
+      name: 'Demo Student',
+      timezone: 'Africa/Cairo',
+      xp: 1250,
+      level: 3,
+      streak: 4,
+      targetWpm: 45,
+      placementDone: true,
+      lastPracticeDate: new Date().toISOString().slice(0, 10),
+    }],
+    skipDuplicates: true,
+  });
+
+  const student = await database.user.findUnique({ where: { email: developmentStudent.email } });
+  const admin = await database.user.findUnique({ where: { email: developmentAdmin.email } });
+  if (!student) return { created: false };
+
+  // Seed initial KeyStat profile only if the student has no key stats yet.
+  const existingKeys = await database.keyStat.count({ where: { userId: student.id } });
+  if (existingKeys === 0) {
+    const masteredHome = ['a', 's', 'd', 'f', 'j', 'k', 'l', ';'];
+    const inProgressTop = ['e', 'i', 'o', 'u', 'r', 't'];
+    const lockedRest = [...'bcghmnpqvwxyz'];
+    const keyRows = [
+      ...masteredHome.map((key) => ({
+        userId: student.id,
+        key,
+        status: 'mastered',
+        accuracy: 97.5,
+        avgMs: 235,
+        attempts: 45,
+        latencySamples: 38,
+        sessions: 3,
+        reviewStage: 1,
+      })),
+      ...inProgressTop.map((key) => ({
+        userId: student.id,
+        key,
+        status: 'in_progress',
+        accuracy: 93.2,
+        avgMs: 310,
+        attempts: 18,
+        latencySamples: 14,
+        sessions: 1,
+      })),
+      ...lockedRest.map((key) => ({
+        userId: student.id,
+        key,
+        status: 'locked',
+      })),
+    ];
+    await database.keyStat.createMany({ data: keyRows, skipDuplicates: true });
+  }
+
+  // Seed sample sessions, daily activity, and certificate if student has no sessions yet.
+  const existingSessions = await database.typingSession.count({ where: { userId: student.id } });
+  if (existingSessions === 0) {
+    const now = new Date();
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    await database.typingSession.create({
+      data: {
+        userId: student.id,
+        mode: 'practice',
+        text: 'fall flask jaffa salad fall flask sad lad ask',
+        source: 'fallback',
+        status: 'completed',
+        rules: { modePolicyVersion: 'session-modes-v1', scoringVersion: 'replay-v1', difficulty: 1 },
+        settingsId: 'teammate-migration-v1',
+        startedAt: yesterday,
+        expiresAt: new Date(yesterday.getTime() + 3600000),
+        completedAt: new Date(yesterday.getTime() + 45000),
+        durationMs: 45000,
+        grossWpm: 44,
+        netWpm: 42,
+        rawAccuracy: 96.8,
+        finalAccuracy: 98.0,
+        xpEarned: 120,
+      },
+    });
+    const certified = await database.typingSession.create({
+      data: {
+        userId: student.id,
+        mode: 'certified',
+        text: 'fall flask jaffa salad ask dad sad lad flask fall',
+        source: 'fallback',
+        status: 'completed',
+        rules: { modePolicyVersion: 'session-modes-v1', scoringVersion: 'replay-v1', difficulty: 2 },
+        settingsId: 'teammate-migration-v1',
+        startedAt: now,
+        expiresAt: new Date(now.getTime() + 3600000),
+        completedAt: new Date(now.getTime() + 180000),
+        durationMs: 180000,
+        grossWpm: 48,
+        netWpm: 46,
+        rawAccuracy: 97.2,
+        finalAccuracy: 98.5,
+        xpEarned: 250,
+      },
+    });
+    await database.certificate.createMany({
+      data: [{
+        userId: student.id,
+        sessionId: certified.id,
+        code: 'TF-DEMO-CERT-001',
+        netWpm: 46,
+        accuracy: 97.2,
+      }],
+      skipDuplicates: true,
+    });
+    await database.dailyActivity.upsert({
+      where: {
+        userId_localDate: {
+          userId: student.id,
+          localDate: now.toISOString().slice(0, 10),
+        },
+      },
+      update: {},
+      create: {
+        userId: student.id,
+        localDate: now.toISOString().slice(0, 10),
+        timezone: 'Africa/Cairo',
+        durationMs: 225000,
+      },
+    });
+  }
+
+  // Award starter badges if not yet granted.
+  const badges = await database.badge.findMany({
+    where: { code: { in: ['first_session', 'accuracy_95', 'speed_40_wpm', 'streak_3_days'] } },
+  });
+  if (badges.length > 0) {
+    await database.userBadge.createMany({
+      data: badges.map((badge) => ({ userId: student.id, badgeId: badge.id })),
+      skipDuplicates: true,
+    });
+  }
+
+  // Enroll Demo Student in typing-basics and writing-stories if not already enrolled.
+  for (const [slug, completedLessonIds] of [['typing-basics', ['tb-lesson-1']], ['writing-stories', []]]) {
+    const version = await database.courseVersion.findFirst({
+      where: { course: { slug }, status: 'published' },
+      orderBy: { publishedAt: 'desc' },
+    });
+    if (version) {
+      await database.courseEnrollment.createMany({
+        data: [{
+          userId: student.id,
+          courseId: version.courseId,
+          courseVersionId: version.id,
+          status: 'active',
+          completedLessonIds,
+        }],
+        skipDuplicates: true,
+      });
+    }
+  }
+
+  // Seed sample forum thread and posts if none exist yet.
+  const existingThreads = await database.forumThread.count();
+  if (existingThreads === 0) {
+    const thread = await database.forumThread.create({
+      data: {
+        userId: student.id,
+        title: 'Tips for mastering home row without looking?',
+      },
+    });
+    await database.forumPost.create({
+      data: {
+        threadId: thread.id,
+        userId: student.id,
+        content: 'I keep peeking at the semicolon key when speeding up. Any drills that helped you?',
+      },
+    });
+    if (admin) {
+      await database.forumPost.create({
+        data: {
+          threadId: thread.id,
+          userId: admin.id,
+          content: 'Keep your wrists neutral, anchor index fingers on F and J ridges, and focus on 95%+ accuracy before pushing WPM.',
+          isAccepted: true,
+        },
+      });
+    }
+  }
+
+  if (admin) {
+    const existingAudit = await database.adminAuditLog.count({ where: { adminId: admin.id } });
+    if (existingAudit === 0) {
+      await database.adminAuditLog.create({
+        data: {
+          adminId: admin.id,
+          action: 'DEV_SEED_INITIALIZED',
+          targetType: 'CourseCatalog',
+          details: { seededCourses: ['typing-basics', 'speed-builders', 'numbers-and-symbols', 'writing-stories'] },
+        },
+      });
+    }
+  }
+
+  return { created: result.count === 1 };
+}
+
 /** Seed only the documented local database; test content seeds omit the default Admin. */
 async function main() {
   const config = loadEnvironment();
@@ -57,6 +639,15 @@ async function main() {
       console.log(created
         ? `Created verified local Admin: ${developmentAdmin.email}`
         : `Kept existing account unchanged: ${developmentAdmin.email}`);
+
+      await seedDevelopmentCatalogData(database, config);
+      const { createdCount, updatedCount } = await seedDevelopmentCourses(database, config);
+      console.log(`Starter development courses ready (${createdCount} created, ${updatedCount} updated).`);
+
+      const studentResult = await seedDevelopmentStudentAndActivity(database, config);
+      console.log(studentResult.created
+        ? `Created verified Demo Student: ${developmentStudent.email}`
+        : `Kept existing Demo Student unchanged: ${developmentStudent.email}`);
     }
   } finally {
     await database.$disconnect();

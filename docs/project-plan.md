@@ -55,7 +55,8 @@ The active server is `server/src/server.js`. Preserve the migrated feature servi
 | Server replay, corrections, pause handling and SRS metrics | Mode-specific timing and key/pair evidence cases | BE-03, BE-04 |
 | Atomic save, identical retries, conflicting-retry rejection and concurrency protection | Apply the same guarantees to course progress, badges and certificates | BE-14, BE-18, BE-20 |
 | Per-key evidence, mastery and prerequisite unlocking | Pair statistics, difficulty progression, placement and reviews | BE-06, BE-07, BE-08 |
-| Constrained local fallback | Complete validation, curated content, cache and LLM integration | BE-05, BE-16 |
+| Student course catalog, detail, enrollment and owned snapshot endpoints | Course authoring, session-linked lesson progress, objective/checkpoint evaluation and reviewed content | BE-11 through BE-15 |
+| Validated constrained fallback and reviewed starter content | Version-aware cache and LLM integration | BE-05, BE-16 |
 | Basic dashboard/progress, XP, levels, goals and streak calculations | Approved final policies, badges, reporting and UI connections | FE-06, FE-11, FE-16, BE-18, BE-22 |
 | Raw-log expiry cleanup at startup and hourly | Durable generation/job coordination, catch-up and safe failure diagnostics | BE-17 |
 | Admin protection, admin check endpoint and last-active-admin safeguard | Actual user/content/settings/analytics/moderation workflows | BE-19, BE-21, BE-22 |
@@ -86,16 +87,17 @@ Lint and build success do not establish that these integrations work.
 
 These areas have reserved paths or supporting concepts; comment-only files supply no runtime behavior:
 
-- Course library, enrollment, separate course progress and resumable paths.
+- Student course catalog/detail/enrollment APIs and client hooks are now connected; course session progress and resumable lesson paths still need BE-11/13/14 completion.
 - Admin course authoring, preview, validation, publication, versioning and archival.
-- Exact shared course/enrollment contracts and reviewed Prisma models.
+- Admin course authoring, preview, validation, publication, versioning and archival.
+- Dev 4 review of the implemented course/enrollment contract and version uniqueness choice; lesson-progress schemas remain draft.
 - Placement, targeted entry checks, complete adaptive difficulty, pair statistics and spaced reviews.
-- Full generation validation, curated content, LLM integration and compatible cache.
+- LLM integration and compatible generation cache; validated fallback and reviewed starter content are implemented by BE-05.
 - Timed and certified session modes.
 - Certificate eligibility, PDF generation, verification and revocation.
 - Forum backend workflows and moderation, badge awards, and complete administration.
-- Frontend transport, routing/providers, guards and remote-data hooks.
-- Simulation, content-validation commands and executable browser-test infrastructure.
+- Course catalog/enrollment client wiring is connected; other frontend transport, routing/providers and guard work remains.
+- Simulation and broader executable browser acceptance infrastructure.
 
 Course model approval does not mean course implementation is finished. One shared skill profile/session engine must support separate course enrollments and progress. Course completion remains distinct from a performance certificate.
 
@@ -106,13 +108,14 @@ Course model approval does not mean course implementation is finished. One share
 | Latest frontend lint and production build passed | Preserve that baseline; rerun after implementation changes |
 | Earlier setup/backend run: 17 tests passed after environment fixes | Historical evidence for that run, not a new result from this plan |
 | Earlier database verification: five integration tests passed | Preserve covered migration behaviors and expand cases for new work |
+| BE-05 local verification: 128 unit tests, 10 guarded PostgreSQL integration tests, content validation, lint and build passed | See [BE-05 evidence](testing.md#be-05-content-schemas-and-dependable-fallback); remote CI remains unverified |
 | Fresh-clone onboarding and latest remote CI pass are not established | Verify them explicitly; local checks cannot establish remote CI status |
 | Browser journeys, courses, deployment and accessibility/performance acceptance are not established | Keep these as planned acceptance work |
 | Last recorded audit: four high-severity Prisma-tooling findings | Review actual locked versions and remediation before release |
 
-The development guide records earlier test snapshots with different counts. Do not add those counts together or present them as one current full-product test run. This documentation task does not rerun the application or database tests.
+The development guide records earlier test snapshots with different counts. Do not add those counts together or present them as one current full-product test run. BE-05 checks are scoped to this task and do not establish full-product acceptance.
 
-**Curriculum issue to resolve:** `server/src/modules/settings/starter.js` currently seeds punctuation including `; , . /`. Reconcile that with the SRS introductory alphabet before adopting the starter curriculum as final. Preserve existing assignments, results and learner history; changing content is a reviewed transition, not permission to reset progress.
+The BE-05 starter groups separate punctuation from the letter groups as recorded in [decision 0013](decisions.md#0013). Seed updates preserve existing learner key evidence and do not rewrite assigned text. Future curriculum changes still require review and a safe transition.
 
 Some status documents describe an earlier phase. This section is the consolidated planning baseline. Preserve `docs/context/current-state.md`, `DESIGN.md` and teammate-owned documentation until their separately coordinated integration.
 
@@ -1033,6 +1036,8 @@ Every feature owner supplies loading, empty, error, retry and permission states;
 
 **Contract/schema note:** freeze the frontend contract revision for BE-01; later changes follow section 8.
 
+**Acceptance status (25 November 2026):** the project owner confirms the FE-35 handoff and Dev 4/Dev 5 review are complete. The accepted handoff feeds the agreed current-runtime BE-01 contract revision; future backend feature endpoints remain Draft until their owning tasks review those boundaries.
+
 ### Giovanni - Shared UI, forum, certificates and administration
 
 #### FE-03 — Complete reusable shells and common interface states
@@ -1299,6 +1304,8 @@ Backend primary estimates total 74 developer-days: Dev 1 has 17, Dev 2 has 18, D
 
 **Contract/schema note:** contracts drive candidate data changes, never the reverse.
 
+**Coordination status (25 November 2026):** the project owner confirmed FE-35 handoff, Dev 4 review and applicable contract agreements are complete. The current auth/practice and implemented progress/dashboard/path/gamification/Admin-probe/public-certificate boundary is recorded as Agreed in the [API contract phase record](api-contract.md#phase-agreement-record), with passing fixture evidence. Non-implemented feature endpoints remain explicitly Draft and are deferred to their named feature tasks; unresolved numerical SRS policies remain TBD there. BE-01's current-runtime contract phase is complete; later feature phases must update their own contract rows before implementation.
+
 #### BE-02 — Review and evolve Prisma additively
 
 - **Owner:** Dev 1
@@ -1414,6 +1421,8 @@ Backend primary estimates total 74 developer-days: Dev 1 has 17, Dev 2 has 18, D
 
 #### BE-04 — Extend one session lifecycle across all modes
 
+**Status:** Implementation complete; BE-04 automated checks passed. Dev 2 review/sign-off and non-practice frontend wiring remain separate.
+
 - **Owner:** Dev 1
 - **Reviewer:** Dev 2
 - **Estimate:** 3 d
@@ -1439,6 +1448,8 @@ Backend primary estimates total 74 developer-days: Dev 1 has 17, Dev 2 has 18, D
 - No LLM/mail/PDF calls inside save transactions.
 
 **Contract/schema note:** captured policy/version metadata and agreed status fields through BE-02.
+
+**Current implementation status (26 November 2026):** one owned service now starts, submits, abandons and lists placement, standalone key-group lesson, practice, due review, timed and certified test sessions. Starts re-read the active account, target/timezone, key groups and due reviews under the per-user lock. Assignments capture mode-policy/event/scoring/settings versions, target, timezone, duration/lesson/review/focus/threshold parameters and expiry; the session row captures the engine version. Placement covers the alphabet, records assessment evidence and its one-time completion, and can put prerequisite-qualified groups in progress without granting mastery or rewards. Practice text covers every key currently unlocked for that learner and adds at least three occurrences for a small focus set chosen from least-sampled, overdue and weak keys. The path recommendation uses the same per-user evidence ranking and refreshes after submitted results. Reviews apply SRS coverage/pass rules and persist review stages/dates through the additive `KeyStat` migration. Timed assignments offer 1/3/5-minute durations and size text for the configured speed ceiling plus 15%; certified sessions capture the 3-minute/30-WPM/95%-raw operational defaults, but do not issue certificates. No cooldown or attempt cap is applied. Learning and reward effects remain mode-specific. Integration fixtures exercise public starts and persisted submissions, history/detail, deadlines, retries, conflicts, expiry, concurrency and terminal races. Course enrollment linkage, certificate issuance and human Dev 2 review remain separate or pending. Implementation checks are listed in `docs/testing.md`.
 
 #### BE-06 — Complete shared statistics and adaptive selection/difficulty
 
@@ -1675,6 +1686,7 @@ Backend primary estimates total 74 developer-days: Dev 1 has 17, Dev 2 has 18, D
 
 #### BE-05 — Implement content schemas, validator and dependable fallback
 
+- **Status:** Implemented and locally verified 30 November 2026; see [test evidence](testing.md#be-05-content-schemas-and-dependable-fallback).
 - **Owner:** Dev 3
 - **Reviewer:** Dev 2
 - **Estimate:** 4 d
@@ -1700,7 +1712,7 @@ Backend primary estimates total 74 developer-days: Dev 1 has 17, Dev 2 has 18, D
 
 - Tiny alphabets/impossible pairs/blocked content/coverage cases pass
 - Each active lesson/group has a usable validated fallback without locked characters
-- Invalid content prevents activation. Add a real root `content:validate` script only when implemented.
+- Invalid content prevents activation; root `npm run content:validate` validates the bundle and fallback for every starter group.
 - The starter alphabet is reconciled with the approved curriculum without resetting existing learner records or silently changing assignments.
 
 **Contract/schema note:** content/spec/validation versions and optional source records.
@@ -2012,10 +2024,10 @@ This table is a design worklist, **not a final schema or instruction to generate
 | Identity | User, AuthSession, EmailToken | Preserve auth contracts/revocation; review first-admin creation and privacy metadata | Dev 1 / BE-02, 09 |
 | Keyboard curriculum | KeyGroup with one `prerequisiteId` and string keys | Decide how multiple prerequisites/stable skill IDs are represented; preserve old progress and unique membership | Dev 2 + Dev 1 / BE-02, 06 |
 | Shared skill | KeyStat; no PairStat model | Separate evidence counts, contributing sessions, review scheduling and tracked pair stats; accuracy units stay explicit | Dev 2 / BE-06, 08 |
-| Session record | TypingSession with text/rules/settingsId/result/hash | Preserve exact assignment and retry result; review explicit scoring/config/content references and optional course context; `settingsId` currently is not a Prisma relation | Dev 1 + Dev 2 / BE-02, 04 |
+| Session record | TypingSession with text/rules/settingsId/result/hash; `settingsId` now references immutable SettingVersion via BE-02 | Preserve exact assignment and retry result; review explicit scoring/config/content references and optional course context | Dev 1 + Dev 2 / BE-02, 04 |
 | Adaptive state | Some logic exists, no dedicated adaptive-event model | Explainable decisions, effective versions, difficulty/review state and safe reason parameters | Dev 2 / BE-06 |
-| Courses | Comment-only files; no course models | Stable Course, immutable published Version, ordered Unit/Lesson, same-version DAG prerequisites, Enrollment, lesson progress/exemption/evidence | Dev 4 / BE-11–14 |
-| Enrollment uniqueness | No existing constraint | Define one active enrollment per user/course or reviewed alternative; version/reenrollment/retry behavior before choosing a unique key | Dev 4 + Dev 1 / BE-01, 11 |
+| Courses | Stable Course, version snapshots stored as validated JSON, and CourseEnrollment persistence added in migration `20261126130000_course_catalog_enrollments`; student APIs are connected | Admin authoring, ordered prerequisite graph, lesson progress/exemption/evidence, and course-linked session save | Dev 4 / BE-11–14 |
+| Enrollment uniqueness | Unique per user/course version; retries return the existing row | Review simultaneous active versions and re-enrollment policy before treating the current key as final | Dev 4 + Dev 1 / BE-11 |
 | Evidence transfer | Existing user-key aggregates | One shared skill profile, distinct enrollment objectives/provenance; no per-course copies or reward duplication | Dev 2 + Dev 4 / BE-13 |
 | Generation | Theme/Word/BlockedWord; no full cache/attempt pipeline | PracticeText/GenerationAttempt or equivalent, spec/content/validation compatibility, limits and cleanup | Dev 3 / BE-05, 16 |
 | Settings | Immutable SettingVersion values; hardcoded prototype ID used at start | Validated active-version selection, retained references and expected-version changes | Dev 1 / BE-09 |

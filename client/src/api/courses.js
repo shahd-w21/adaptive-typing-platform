@@ -39,7 +39,6 @@ export function resetCourseFixtureState() {
   activeCoursePathScenario = 'default';
 }
 
-
 /**
  * Fetch published courses catalog with optional client/server filtering.
  *
@@ -179,13 +178,10 @@ export async function enrollCourse(courseId, { csrfToken } = {}) {
     // Check duplicate enrollment (conflict)
     const existing = localEnrollments.find((e) => e.courseId === courseId);
     if (existing || activeReviewScenario === 'conflict_enroll') {
-      throw new ApiError(
-        'You are already enrolled in this course version.',
-        {
-          status: 409,
-          code: 'CONFLICT',
-        },
-      );
+      throw new ApiError('You are already enrolled in this course version.', {
+        status: 409,
+        code: 'CONFLICT',
+      });
     }
 
     // Create opaque new enrollment fixture
@@ -202,18 +198,18 @@ export async function enrollCourse(courseId, { csrfToken } = {}) {
       totalLessonsCount: course.totalLessons,
       currentUnit: course.units[0]
         ? {
-            id: course.units[0].id,
-            title: course.units[0].title,
-            index: course.units[0].unitIndex,
-          }
+          id: course.units[0].id,
+          title: course.units[0].title,
+          index: course.units[0].unitIndex,
+        }
         : undefined,
       currentLesson: course.units[0]?.lessons?.[0]
         ? {
-            id: course.units[0].lessons[0].id,
-            title: course.units[0].lessons[0].title,
-            index: course.units[0].lessons[0].lessonIndex,
-            type: course.units[0].lessons[0].type,
-          }
+          id: course.units[0].lessons[0].id,
+          title: course.units[0].lessons[0].title,
+          index: course.units[0].lessons[0].lessonIndex,
+          type: course.units[0].lessons[0].type,
+        }
         : undefined,
       resumeLink: `/courses/${course.id}/path`,
     };
@@ -227,8 +223,6 @@ export async function enrollCourse(courseId, { csrfToken } = {}) {
  * Fetch ordered units, lessons and progress for an enrolled course path.
  *
  * @param {string} courseId Course identifier
- * @param {object} [options]
- * @param {string} [options.ownerId] Student owner ID
  * @returns {Promise<{ path: object, isFixture: boolean }>}
  */
 export async function fetchCoursePath(courseId) {
@@ -266,4 +260,3 @@ export async function fetchCoursePath(courseId) {
     return { path: mockCoursePathFoundations, isFixture: true };
   }
 }
-

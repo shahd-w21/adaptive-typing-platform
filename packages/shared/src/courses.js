@@ -34,6 +34,7 @@ export const courseSummarySchema = z.object({
   totalUnits: z.number().int().nonnegative(),
   totalLessons: z.number().int().nonnegative(),
   keyFocus: z.string(),
+  tags: z.array(z.string().min(1)).default([]),
   prerequisites: z.array(z.string()),
   objectives: z.array(z.string()),
 });
@@ -45,6 +46,17 @@ export const courseDetailSchema = courseSummarySchema.extend({
 export const courseCatalogResponseSchema = z.object({
   courses: z.array(courseSummarySchema),
 });
+
+/** Query fields accepted by the public catalog; draft rows are never returned. */
+export const courseCatalogQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  level: z.union([courseLevelSchema, z.literal('all')]).optional(),
+  topic: z.union([courseTopicSchema, z.literal('all')]).optional(),
+  tag: z.string().trim().max(50).optional(),
+  status: z.enum(['all', 'published', 'archived']).default('all'),
+});
+
+export const courseDetailResponseSchema = courseDetailSchema;
 
 /** Admin unit authoring schema within course drafts */
 export const adminUnitAuthoringSchema = z.object({
@@ -72,6 +84,7 @@ export const adminCourseMetadataSchema = z.object({
   status: courseStatusSchema,
   estimatedHours: z.number().positive('Estimated hours must be a positive number'),
   keyFocus: z.string().min(1, 'Key focus is required'),
+  tags: z.array(z.string().min(1)).default([]),
   prerequisites: z.array(z.string().min(1)).default([]),
   objectives: z.array(z.string().min(1)).min(1, 'At least one learning objective is required'),
   revision: z.number().int().nonnegative().default(1),

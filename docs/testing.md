@@ -78,7 +78,7 @@ Implemented the existing dashboard and owned-practice boundaries; this is not ac
 
 Defects found and resolved: keyboard-inaccessible horizontal history table; malformed path-error prop; premature redirect before reload recovery; lost pointer after failed recovery; external font timeouts; cold-run assertion timeouts. Browser tests isolate external fonts and exercise fallback fonts; production font delivery is unchanged. The final run uses condition-based waits, a 60-second test limit and 15-second assertion limit. No fixed sleeps were added.
 
-**Handoff / still pending:** Dev 4 dashboard review, Dev 1 lifecycle review, human Arabic wording approval, live browser cookie/CORS and screen-reader acceptance, and visual review with delivered web fonts. Course resume contracts, placement/review/test APIs, translated reason codes and FE-16 reward notifications remain future work. The backend has no idempotent start contract; a lost start response may leave an orphan assignment, which is explained without an automatic retry. Unfinished typing events are intentionally not persisted across reload.
+**Handoff / still pending:** Dev 4 dashboard review, Dev 1 lifecycle review, human Arabic wording approval, live browser cookie/CORS and screen-reader acceptance, and visual review with delivered web fonts. Course resume linkage, frontend wiring for non-practice modes, translated reason codes and FE-16 reward notifications remain future work. The backend has no idempotent start contract; a lost start response may leave an orphan assignment, which is explained without an automatic retry. Unfinished typing events are intentionally not persisted across reload.
 
 ## Test layers
 
@@ -92,6 +92,17 @@ Use `.test.js` for JavaScript tests and `.jsx` where a React test renders JSX. C
 | Presentation/localisation | Light/Dark/System, English/Arabic RTL/LTR, desktop/mobile non-typing layouts, owner/guest preferences, unchanged English typing state |
 | Content validation | Word/group/theme references, allowed alphabet, coverage feasibility, blocked text and cache versions |
 | Performance | SRS workload and reference environment; warm/cold results separately |
+
+<a id="be-05-content-schemas-and-dependable-fallback"></a>
+## BE-05 content schemas and dependable fallback — 30 November 2026
+
+| Check | Evidence / result |
+| --- | --- |
+| Unit tests | Root `npm test` passed all 128 tests, including 13 focused content-pipeline cases for tiny alphabets, impossible focus, pair-length separators, repeated whitespace, whole-token blocking, curated/drill fallback and invalid bundles |
+| Content activation | `npm run content:validate` passed for six starter groups; each received a deterministic usable curated-word or constrained-drill fallback |
+| Session integration | `npm run test:integration` passed all 10 PostgreSQL tests, including validated session metadata, unchanged assignment DTOs, invalid-content failure before session creation and preserved punctuation `KeyStat` evidence |
+| Static/build | `npm run lint`, `npm run build` and `git diff --check` passed. The build reports the existing >500 kB client chunk warning and a `keyStatSchema` shared-export namespace conflict; neither failed the build |
+| Remaining evidence | Remote CI and human curriculum review beyond the user's approval are not established by these local checks. LLM/cache generation remains outside this task |
 
 ## FE-34 typing correctness, retry and input performance — 26 November 2026
 
@@ -111,6 +122,20 @@ Use `.test.js` for JavaScript tests and `.jsx` where a React test renders JSX. C
 Measurement method and limits: Playwright sent `a` key presses at a 200 ms target interval against a 3,000-character intercepted practice assignment in headless Chrome at 1280×900, device-pixel ratio 1. A page-side keydown listener timestamped accepted inputs; a `MutationObserver` timestamped the corresponding successful-character class mutation. This measures input-to-DOM-update, not paint completion, scan-out or physical display latency; the headless run has no meaningful physical display refresh-rate measurement. All API traffic in this browser measurement was intercepted, with Vite served on loopback.
 
 Environment: Windows, Intel Core i7-13650HX (14 cores / 20 logical processors), 15.7 GB RAM, NVIDIA GeForce RTX 3050 Laptop GPU, Node 24.12.0, npm 11.6.2, headless Chrome 158.0.0.0, Playwright 1.64.1. The browser reported 20 logical processors and device-pixel ratio 1. Node 24.12.0 is below the repository's declared minimum 24.14.0; treat this result as local diagnostic evidence, not release acceptance. It is not representative of the required 200-user backend load profile.
+
+## BE-03 authoritative replay — 25 November 2026
+
+Server replay validates event shape/order and mode pause rules, preserves raw/final metric denominators, derives separate expected-key and eligible letter-pair evidence, applies timed deadlines/full-duration scoring, and reports certified `focusLost` events without treating them as misconduct proof. Unit fixtures cover fixed SRS formulas, corrections, wrong input, pair errors/latency eligibility, invalid streams, early text exhaustion, deadlines, and focus-loss boundaries. The owned-practice integration test confirms a malformed sequence leaves the session created with no saved result/log or XP effect.
+
+Verification: all 63 unit tests and lint passed; all 10 guarded PostgreSQL integration tests passed. BE-04 now exposes the shared mode lifecycle under the defaults in decision 0012; this BE-03 evidence predates those route changes.
+
+## BE-04 current lifecycle baseline — 25 November 2026
+
+`npm run test:integration` registers `server/tests/integration/session-modes.test.js` through the guarded `typeflow_test` runner. Authenticated starts check placement, standalone lesson, due-review rejection and success, 1-minute timed, and certified assignments with captured policy fields. The test also submits a due review and verifies its next schedule, and exercises persisted placement/lesson/timed/certified results for mode-specific learning/reward eligibility and full timed duration. Certified retains the focus-loss event; placement changes neither mastery nor rewards. Assessment history does not suppress placement recommendation. Bounded history/detail preserve each mode. Practice checks target/timezone re-read under lock, captured settings/engine/expiry, abandon-and-restart, expired rejection without a result/log, concurrent identical submission and a submit-versus-abandon race with one terminal outcome. Adapter-level PostgreSQL serialization errors are retried. `features.test.js` covers ownership, same-payload recovery, conflicts, concurrent sessions and saved results.
+
+Verification after the BE-04 and adaptation changes: all 67 unit tests passed when run directly by file, root lint passed, Prisma Client generation and the client production build passed, and all 10 guarded PostgreSQL integration tests passed. The integration wrapper applied the additive review-schedule migration to `typeflow_test`; it covered authenticated mode starts, placement evidence/group skips, due-review success/failure/insufficient coverage, all timed durations, a certified threshold pass, mode-specific effects, retries/conflicts, expiry and terminal races. Focus tests verify that generated practice covers every eligible key, repeats selected focus keys, excludes locked keys, and moves the recommendation when a user's weakest-key evidence improves. `npm test` itself cannot launch Node's parallel workers in this Windows sandbox (`spawn EPERM`); the same test files were therefore run directly and all passed. The existing client bundle-size warning remains. Human Dev 2 review is still separate from implementation evidence. Course-linked lesson context and certificate issuance/PDF/list behavior are outside this lifecycle; decision 0012 records the operational defaults used here. No non-practice client UI wiring or browser acceptance is claimed.
+
+**Repeat verification — 26 November 2026:** all 67 unit tests again passed when run one file at a time. The standard `npm test` command still fails only because Node cannot spawn its parallel workers in this Windows sandbox (`spawn EPERM`). All 10 guarded PostgreSQL integration tests passed; that run applied the new course catalog/enrollment migration to `typeflow_test` and exercised the BE-04 lifecycle cases. BE-01's agreed auth/practice contract phase is recorded complete; review of the separately added course API contract remains pending. BE-04 implementation checks pass, with Dev 2 reviewer sign-off still pending. This run did not repeat BE-02's separate fresh-database, populated-upgrade, or restored-fixture checks from 25 November, and it did not test course APIs or browser screens.
 
 ## Fixed scoring examples
 
