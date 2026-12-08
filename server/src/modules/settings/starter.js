@@ -14,6 +14,7 @@ export async function seedStarter(database) {
         latencyCutoffMs: 2000, maxKeystrokes: 5000, maxWpm: 250, clockToleranceMs: 3000,
         minimumRewardMs: 1000, xpPerLevel: 500, xpFormula: 'floor(finalCorrect * rawAccuracy / 100)',
         logRetentionDays: 30, sessionExpiryMs: 3600000,
+        certificateDurationSeconds: 180, certificateMinNetWpm: 30, certificateMinRawAccuracy: 95,
       },
     } });
   });

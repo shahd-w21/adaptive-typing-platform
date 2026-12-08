@@ -6,6 +6,7 @@ import { ensureKeyProgress, updateKeyProgress } from '../stats/service.js';
 import { generatePracticeText, keyWeight } from '../generation/fallbackGenerator.js';
 import { replay } from '../scoring/replay.js';
 import { rewards } from '../gamification/rules.js';
+import { issueSessionCertificateInTx } from '../certificates/service.js';
 
 const policySchema = z.object({
   accuracyGate: z.number().min(0).max(100), alpha: z.number().min(0).max(1),
@@ -16,15 +17,23 @@ const policySchema = z.object({
   minimumRewardMs: z.number().nonnegative(), xpPerLevel: z.number().int().positive(),
   xpFormula: z.literal('floor(finalCorrect * rawAccuracy / 100)'),
   logRetentionDays: z.number().int().positive(), sessionExpiryMs: z.number().positive(),
+  certificateDurationSeconds: z.number().int().positive().default(180),
+  certificateMinNetWpm: z.number().finite().nonnegative().default(30),
+  certificateMinRawAccuracy: z.number().finite().min(0).max(100).default(95),
 });
 
-export function createSessionService({ database, now = () => new Date(), random = Math.random }) {
+export function createSessionService({ database, now = () => new Date(), random = Math.random, certificateEntropy }) {
   return {
     async start(user) {
       const settings = await database.settingVersion.findUnique({ where: { id: 'teammate-migration-v1' } });
       const parsed = policySchema.safeParse(settings?.values);
       if (!parsed.success) throw new HttpError(503, 'CONTENT_NOT_READY', 'Run the development seed or review the practice policy');
-      const rules = { ...parsed.data, targetWpm: user.targetWpm, timezone: user.timezone };
+      const rules = {
+        ...parsed.data,
+        settingsVersion: settings.id,
+        targetWpm: user.targetWpm,
+        timezone: user.timezone,
+      };
       const keys = await transaction(database, async tx => {
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
         await ensureKeyProgress(tx, user.id);
@@ -66,8 +75,22 @@ export function createSessionService({ database, now = () => new Date(), random 
         const user = await tx.user.findUnique({ where: { id: userId } });
         if (!user?.isActive) throw new HttpError(401, 'UNAUTHENTICATED', 'Account unavailable');
         const passed = score.metrics.rawAccuracy >= rules.accuracyGate;
-        const reward = rewards(score, { ...user, timezone: rules.timezone }, rules, instant);
-        const keyChanges = await updateKeyProgress(tx, userId, score.keyStats, { ...rules, passed }, instant);
+        const reward = session.mode === 'placement'
+          ? { xpEarned: 0, xp: user.xp, level: user.level, streak: user.streak, today: null }
+          : rewards(score, { ...user, timezone: rules.timezone }, rules, instant);
+        const isLearningSession = ['practice', 'lesson', 'review'].includes(session.mode);
+        const keyChanges = isLearningSession
+          ? await updateKeyProgress(tx, userId, score.keyStats, { ...rules, passed }, instant)
+          : { mastered: [], unlocked: [] };
+        // Atomically issue at most one performance certificate for qualifying certified tests;
+        // PDF rendering happens strictly on demand outside this transaction (BE-20, SYS-32, SYS-37).
+        const certificate = await issueSessionCertificateInTx(tx, {
+          session,
+          user,
+          score,
+          issuedAt: instant,
+          ...(certificateEntropy ? { entropy: certificateEntropy } : {}),
+        });
         await tx.user.update({ where: { id: userId }, data: { xp: reward.xp, level: reward.level, streak: reward.streak,
           ...(reward.xpEarned ? { lastPracticeDate: reward.today } : {}) } });
         if (reward.xpEarned) await tx.dailyActivity.upsert({ where: { userId_localDate: { userId, localDate: reward.today } },
@@ -80,7 +103,7 @@ export function createSessionService({ database, now = () => new Date(), random 
           masteredKeys: keyChanges.mastered, unlockedKeys: keyChanges.unlocked,
           problemKeys: Object.entries(score.keyStats).filter(([, stats]) => stats.errors).map(([key, stats]) => ({ key, errors: stats.errors, attempts: stats.attempts,
             avgMs: stats.timed ? stats.totalMs / stats.timed : null })).sort((a, b) => b.errors - a.errors).slice(0, 5),
-          certificate: null,
+          certificate,
         };
         await tx.typingSession.update({ where: { id: sessionId }, data: { status: 'completed', completedAt: instant, durationMs: score.metrics.activeDurationMs,
           grossWpm: score.metrics.grossWpm, netWpm: score.metrics.netWpm, rawAccuracy: score.metrics.rawAccuracy, finalAccuracy: score.metrics.finalAccuracy,

@@ -53,6 +53,18 @@ export function createUserService({ database, config, sendMail, now = () => new 
         if (current.role === 'ADMIN' && await tx.user.count({ where: { role: 'ADMIN', isActive: true, id: { not: user.id } } }) === 0) {
           throw new HttpError(400, 'LAST_ADMIN', 'Create another active admin before deleting this account');
         }
+        // Scrub certificate identity and mark availability tombstones before user removal
+        // so retained verification codes expose only non-personal unavailable status (SYS-9, SRS 10.4).
+        await tx.certificate.updateMany({
+          where: { userId: user.id },
+          data: {
+            userId: null,
+            sessionId: null,
+            displayName: null,
+            publicConsent: false,
+            isAccountDeleted: true,
+          },
+        });
         await tx.user.delete({ where: { id: user.id } });
       });
       return { message: 'Account and personal data deleted' };

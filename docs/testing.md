@@ -2,6 +2,17 @@
 
 **Status: target acceptance plan plus dated implementation evidence; unrecorded checks remain unverified.** Use [setup](../README.md#quick-start) for verified commands when available and SRS sections 8–10 and 15 for acceptance rules.
 
+## BE-20 performance certificates verification — 8 December 2026
+
+Implemented pure performance-certificate eligibility, atomic session-save issuance, retryable PDF 1.4 rendering outside database transactions, privacy-safe public verification, account-deletion tombstones and audited Admin revocation (`SYS-32`, `SYS-37`, `SYS-38`, `SYS-45`).
+
+| Check | Evidence / result |
+| --- | --- |
+| Pure eligibility & PDF unit tests | `server/tests/unit/certificates.test.js` (5 passed; full `npm test` suite 106/106 passed): approves only completed `certified` runs meeting unrounded net WPM/raw accuracy and full duration; rejects practice/lesson/review/placement/timed modes, early text exhaustion, zero printable attempts and email-based display names; verifies valid PDF 1.4 header/xref/trailer and `Unproctored TypeFlow performance certificate` disclosure |
+| Atomic save, retries & HTTP privacy | Covered in `server/tests/unit/certificates.test.js` (Supertest + Express router): one certificate per qualifying session, identical retries return the saved certificate without duplicate rows, simulated PDF renderer failure (`503 PDF_UNAVAILABLE`) leaves the certificate intact and retryable, cross-user PDF download returns `404`, Admin revocation requires `ADMIN` + CSRF and writes `AdminAuditLog`, and valid/revoked/deleted-account public verification leaks zero email or keystroke fields |
+| PostgreSQL integration suite | `server/tests/integration/certificates.test.js` added and auto-discovered via `scripts/database.js`; local execution blocked in this session because the Docker Desktop Linux engine (`//./pipe/docker_engine`) is not running |
+| Static/build checks | Root `npm run db:generate`, `npm run lint` and `npm run build` passed |
+
 ## FE-31 acceptance verification — 26 November 2026
 
 Verified dashboard/progress/reward/analytics frontend flows against current migrated API contracts and labelled future fixtures.

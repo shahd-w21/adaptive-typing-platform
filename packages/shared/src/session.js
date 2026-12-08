@@ -4,6 +4,7 @@
  * results. Future lesson/placement/test modes require reviewed schema changes.
  */
 import { z } from 'zod';
+import { ownedCertificateSchema } from './certificates.js';
 
 // type selects the event shape. Only insert carries char; t is elapsed
 // milliseconds from the first insert and seq preserves capture order.
@@ -82,7 +83,7 @@ export const officialMetricsSchema = z
   .strict();
 // Completed result saved atomically with statistics/rewards on the server.
 // Identical accepted submission retries return the saved result, including XP
-// event IDs. Certificate issuance is not implemented, so certificate is null.
+// event IDs and any issued performance certificate for qualifying certified tests.
 export const sessionResultSchema = z
   .object({
     sessionId: idSchema,
@@ -115,7 +116,7 @@ export const sessionResultSchema = z
         })
         .strict(),
     ),
-    certificate: z.null(),
+    certificate: ownedCertificateSchema.nullable(),
   })
   .strict();
 // GET /sessions returns summary rows, including unfinished sessions whose

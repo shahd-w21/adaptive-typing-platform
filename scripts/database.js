@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import dotenv from 'dotenv';
@@ -28,4 +29,11 @@ function run(args, cwd) {
 }
 if (operation === 'seed') run(['prisma/seed.js'], server);
 else run([require.resolve('prisma/build/index.js'), ...commands[operation], '--config', 'prisma.config.mjs', ...extra], server);
-if (operation === 'test') run(['--test', 'server/tests/integration/database.test.js', 'server/tests/integration/features.test.js'], root);
+if (operation === 'test') {
+  const integrationDir = fileURLToPath(new URL('../server/tests/integration/', import.meta.url));
+  const integrationFiles = readdirSync(integrationDir)
+    .filter((file) => file.endsWith('.test.js'))
+    .sort()
+    .map((file) => `server/tests/integration/${file}`);
+  run(['--test', ...integrationFiles], root);
+}

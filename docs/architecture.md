@@ -136,7 +136,7 @@ server/
 │   │   ├── certificates/           # eligibility, records, revoke, verify, PDF
 │   │   │   ├── routes.js
 │   │   │   ├── service.js
-│   │   │   └── eligibility.js      # placeholder: PURE captured-policy checks
+│   │   │   └── eligibility.js      # PURE captured-policy checks
 │   │   ├── forum/                  # threads, replies, accepted answer, reports
 │   │   │   ├── routes.js
 │   │   │   └── service.js
@@ -803,7 +803,7 @@ The LLM supplies text only. It cannot award XP, unlock lessons, score sessions o
 | Admin management | Form → validated role/CSRF-protected write → update + audit → refresh admin queries | [admin/routes.js](../server/src/modules/admin/routes.js), [admin/service.js](../server/src/modules/admin/service.js): reserved. Current real probe is [routes.js](../server/src/routes.js), createRoutes() /admin/ping handler |
 | Analytics | Defined database aggregate → protected DTO → query → chart/table | [analytics/service.js](../server/src/modules/analytics/service.js): reserved; definitions/access scope need agreement |
 | Forum | Input → permission/content validation → persistence → safe text rendering | [forum/routes.js](../server/src/modules/forum/routes.js), [forum/service.js](../server/src/modules/forum/service.js): reserved; current screen uses samples |
-| Certificates | Captured result/policy → eligibility + saved record → PDF outside result transaction → owner download/public verification | [certificates/service.js](../server/src/modules/certificates/service.js), [eligibility.js](../server/src/modules/certificates/eligibility.js), [pdf/certificate.js](../server/src/integrations/pdf/certificate.js): reserved |
+| Certificates | Captured result/policy → eligibility + saved record → PDF outside result transaction → owner download/public verification | [certificates/service.js](../server/src/modules/certificates/service.js), [eligibility.js](../server/src/modules/certificates/eligibility.js), [routes.js](../server/src/modules/certificates/routes.js), [pdf/certificate.js](../server/src/integrations/pdf/certificate.js) — implemented (BE-20); FE-13/FE-28 UI wiring separate |
 | Account email | Persist token hash → SMTP → user follows link → consume token | [auth/service.js](../server/src/modules/auth/service.js): emailLink(), consumeToken(); [mailer/index.js](../server/src/integrations/mailer/index.js): createMailer() — implemented |
 
 Do not invent function names or mounted endpoints for reserved files. Future integration failures must not erase a committed result or duplicate an award on retry.

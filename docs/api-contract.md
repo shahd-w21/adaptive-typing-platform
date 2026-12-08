@@ -58,7 +58,7 @@ Current fields and units:
 
 - `publicUserSchema`: UUID `id`, `email`, nullable `name`, lowercase `role`, `timezone`, `targetWpm`, `dailyGoalMinutes`, `largeText`, `reducedPressure`, `xp`, `level`, `streak`, and `preferences.{themePreference,uiLocale}`. No `displayName`, `emailVerified`, token, password hash or internal auth record. Login/me add a 64-character hexadecimal `csrfToken`; profile replies do not.
 - Assignment fields are `sessionId,mode,text,source,issuedAt,expiresAt,rules`. Current source is `fallback`, mode is `practice`; rules are `pauseAllowed,eventVersion,settingsVersion,targetWpm`. Dates are UTC ISO strings, event/active times are milliseconds. Draft `textSource`, `versions` and `canPause` are not current fields.
-- `sessionResultSchema` matches the implemented result list above, including server metrics with nullable unknown values, XP reward records, nullable problem-key average latency and `certificate:null`. No client score is accepted. Future certificate/reward variants require a coordinated schema change.
+- `sessionResultSchema` matches the implemented result list above, including server metrics with nullable unknown values, XP reward records, nullable problem-key average latency and nullable `ownedCertificateSchema` (`null` for practice and non-qualifying runs; populated once atomically for qualifying `certified` runs). No client score is accepted. Future reward variants require a coordinated schema change.
 - History is `{sessions:[{id,mode,status,netWpm,rawAccuracy,completedAt}]}` with nullable metrics/completion time and a maximum of 100 rows. No agreed pagination/filter parameters. Non-completed detail returns `sessionId,status,mode,text,expiresAt`; completed detail is the official result.
 
 Validation and transport rules:
@@ -151,9 +151,10 @@ All names are proposed; freeze routes and full shapes per phase, not all at once
 | `GET /path` | Student | Keyboard state, due reviews and next activity/reason |
 | `GET /progress` | Student | Mode-aware trends and key heat map |
 | `GET /gamification` | Student | XP, level, goals, streak and badges |
-| `GET /certificates` | Owner | Certificate list |
-| `GET /certificates/:id/pdf` | Owner | Downloadable PDF |
-| `GET /certificates/verify/:code` | Public | Approved public fields/status only |
+| `GET /certificates` | Owner | `certificateListResponseSchema`: owned performance certificates |
+| `GET /certificates/:id/pdf` | Owner | Retryable print-friendly PDF rendered outside transactions |
+| `GET /certificates/verify/:code` | Public, rate-limited | `publicCertificateSchema`: allowlisted consented public fields and `valid`/`revoked`/`unavailable` status only |
+| `POST /certificates/:id/revoke` | Admin + CSRF | `revokeCertificateSchema` → `revokeCertificateResponseSchema` with `AdminAuditLog` entry |
 | `/forum/*` | Student; public reading TBD | Threads, posts, accepted answer and reports; exact routes TBD |
 | `/admin/*` | Admin | Users, content, settings, analytics, moderation, certificates and audit; exact routes TBD |
 
@@ -279,7 +280,16 @@ Illustrative result shape, independent of the short assignment and event fragmen
 }
 ```
 
-An identical accepted retry returns the same saved result without side effects; differing resubmission returns a conflict. Agree concrete key-breakdown, reward-event IDs, next-activity payload and certificate DTOs before integration. Clients must deduplicate already-presented reward events.
+An identical accepted retry returns the same saved result without side effects; differing resubmission returns a conflict. Agree concrete key-breakdown, reward-event IDs and next-activity payload before integration. Clients must deduplicate already-presented reward events.
+
+## BE-20 performance certificates boundary — 8 December 2026
+
+**Status: backend services, shared DTOs, PDF renderer and additive migration implemented; live PostgreSQL integration run pending Docker daemon availability, and FE-13/FE-28 UI reconnection pending.**
+
+- **Eligibility and atomic issuance (`SYS-32`, `SYS-37`):** `evaluateCertificateEligibility()` in `server/src/modules/certificates/eligibility.js` evaluates completed `certified` mode sessions purely against captured session policy (`settingsVersion`, `durationSeconds`, `minNetWpm`, `minRawAccuracy`, unrounded comparisons, non-empty printable inserts, no premature text exhaustion). Practice, lesson, review, placement, timed tests and course completion never issue a certificate. `issueSessionCertificateInTx()` runs inside `sessions/service.js` under the user row lock and `Certificate.sessionId` uniqueness, generating an unguessable `TF-YYYY-XXXXXXXXXXXX` code and saving at most one record per qualifying session. Certified submissions do not mutate curriculum key mastery.
+- **Public verification and privacy (`SYS-9`, `SYS-38`, SRS 10.4):** `GET /certificates/verify/:code` normalizes the code, applies rate limiting, and returns `publicCertificateSchema` (`code`, `status`, `label: "Unproctored TypeFlow performance certificate"`, `name`, `issueDate`, `durationSeconds`, `netWpm`, `rawAccuracy`). Valid consented records expose only allowlisted fields (never email, user ID, session ID or keystrokes). Revoked records return `status: "revoked"` with `name`, `netWpm` and `rawAccuracy` set to `null`. Deleted-account tombstones (`users/service.js` scrubs `userId`, `sessionId`, `displayName` and `publicConsent` before user deletion) return `status: "unavailable"` with all personal and metric fields `null`. Unknown or malformed codes return `404 NOT_FOUND`.
+- **Owner list and retryable PDF (`SYS-38`):** `GET /certificates` returns `certificateListResponseSchema` (`{ certificates: ownedCertificateSchema[] }`) for the authenticated owner. `GET /certificates/:id/pdf` renders a self-contained landscape Letter PDF 1.4 document in memory (`integrations/pdf/certificate.js`) strictly outside database transactions, with Western digits, print-friendly light styling and the mandatory unproctored self-study disclosure. Non-owners receive `404 NOT_FOUND`; revoked records return `409 CERTIFICATE_REVOKED`; transient renderer errors return `503 PDF_UNAVAILABLE` without erasing or mutating the issued certificate.
+- **Protected Admin revocation (`SYS-38`, `SYS-45`):** `POST /certificates/:id/revoke` requires an authenticated active `ADMIN` session and valid `X-CSRF-Token`, validates `revokeCertificateSchema` (`{ reason }`), atomically marks the certificate revoked, and writes a minimal `AdminAuditLog` entry (`action: "certificate.revoke"`). Already-revoked records return `409 ALREADY_REVOKED`.
 
 ## Course expansion — draft boundary only
 

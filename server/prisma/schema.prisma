@@ -157,16 +157,24 @@ model UserBadge {
   @@id([userId, badgeId])
 }
 model Certificate {
-  id String @id @default(uuid()) @db.Uuid
-  userId String @db.Uuid
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessionId String? @unique @db.Uuid
-  session TypingSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
-  code String @unique
-  netWpm Float
-  accuracy Float
-  isRevoked Boolean @default(false)
-  issuedAt DateTime @default(now())
+  id                  String         @id @default(uuid()) @db.Uuid
+  userId              String?        @db.Uuid
+  user                User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionId           String?        @unique @db.Uuid
+  session             TypingSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  code                String         @unique
+  displayName         String?
+  publicConsent       Boolean        @default(true)
+  durationSeconds     Int            @default(180)
+  netWpm              Float
+  accuracy            Float
+  policy              Json?
+  isRevoked           Boolean        @default(false)
+  revokedAt           DateTime?
+  revokedReason       String?
+  isAccountDeleted    Boolean        @default(false)
+  issuedAt            DateTime       @default(now())
+  @@index([userId, issuedAt])
 }
 model ForumThread {
   id String @id @default(uuid()) @db.Uuid
