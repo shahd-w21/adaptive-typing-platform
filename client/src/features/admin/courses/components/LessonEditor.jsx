@@ -3,7 +3,7 @@
  * Supports editing lesson metadata, introduced keys, shared skill completion criteria,
  * content references, and DAG prerequisites, with inline validation error highlighting.
  */
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useTranslation } from '../../../../i18n/useTranslation.js';
 import {
   PlusIcon,
@@ -22,6 +22,16 @@ export function LessonEditor({
 }) {
   const { t } = useTranslation();
   const [expandedLessonId, setExpandedLessonId] = useState(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const addButtonRef = useRef(null);
+  const moveRefs = useRef(new Map());
+
+  const restoreFocus = (key) => {
+    window.requestAnimationFrame(() => {
+      const target = key ? moveRefs.current.get(key) : addButtonRef.current;
+      target?.focus();
+    });
+  };
 
   const handleAddLesson = () => {
     if (readOnly) return;
@@ -81,6 +91,7 @@ export function LessonEditor({
 
   const handleMoveUp = (index) => {
     if (readOnly || index === 0) return;
+    const moved = lessons[index];
     const reordered = [...lessons];
     const temp = reordered[index - 1];
     reordered[index - 1] = reordered[index];
@@ -90,10 +101,16 @@ export function LessonEditor({
       lessonIndex: i + 1,
     }));
     onChange(normalized);
+    setStatusMessage(
+      t('adminCourses.lessonReordered', { title: moved.title, position: index }) ||
+        `Moved ${moved.title} to position ${index}.`,
+    );
+    restoreFocus(index - 1 === 0 ? `down-${moved.id}` : `up-${moved.id}`);
   };
 
   const handleMoveDown = (index) => {
     if (readOnly || index === lessons.length - 1) return;
+    const moved = lessons[index];
     const reordered = [...lessons];
     const temp = reordered[index + 1];
     reordered[index + 1] = reordered[index];
@@ -103,10 +120,16 @@ export function LessonEditor({
       lessonIndex: i + 1,
     }));
     onChange(normalized);
+    setStatusMessage(
+      t('adminCourses.lessonReordered', { title: moved.title, position: index + 2 }) ||
+        `Moved ${moved.title} to position ${index + 2}.`,
+    );
+    restoreFocus(index + 1 === lessons.length - 1 ? `up-${moved.id}` : `down-${moved.id}`);
   };
 
   const handleDelete = (index) => {
     if (readOnly) return;
+    const removed = lessons[index];
     const remaining = lessons
       .filter((_, i) => i !== index)
       .map((l, i) => ({
@@ -114,16 +137,26 @@ export function LessonEditor({
         lessonIndex: i + 1,
       }));
     onChange(remaining);
+    setStatusMessage(
+      t('adminCourses.lessonDeleted', { title: removed.title }) ||
+        `Removed lesson ${removed.title}.`,
+    );
+    const nextFocusLesson = remaining[index] || remaining[index - 1];
+    restoreFocus(nextFocusLesson ? `toggle-${nextFocusLesson.id}` : null);
   };
 
   return (
-    <div className="mt-4 border-t border-border-subtle pt-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="mt-4 min-w-0 border-t border-border-subtle pt-4">
+      <div className="sr-only" role="status" aria-live="polite">
+        {statusMessage}
+      </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-[12px] font-bold uppercase tracking-wider text-muted">
           {t('adminCourses.lessonsInUnit') || 'Drafted Lessons in Unit'} ({lessons.length})
         </span>
         {!readOnly && (
           <button
+            ref={addButtonRef}
             type="button"
             onClick={handleAddLesson}
             className="inline-flex min-h-8 items-center gap-1 rounded-control border border-border-control bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:border-action-primary hover:text-action-primary"
@@ -162,15 +195,19 @@ export function LessonEditor({
                 {/* Lesson Header Row */}
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                   <button
+                    ref={(el) => {
+                      if (el) moveRefs.current.set(`toggle-${lesson.id}`, el);
+                      else moveRefs.current.delete(`toggle-${lesson.id}`);
+                    }}
                     type="button"
                     onClick={() => setExpandedLessonId(isExpanded ? null : lesson.id)}
-                    className="flex flex-1 items-center gap-2.5 text-left"
+                    className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-start"
                     aria-expanded={isExpanded}
                   >
                     <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-[11px] font-bold text-ink shadow-xs">
                       {lesson.lessonIndex || idx + 1}
                     </span>
-                    <span className="text-[13px] font-bold text-ink">
+                    <span dir="auto" className="min-w-0 break-words text-[13px] font-bold text-ink">
                       {lesson.title || 'Untitled Lesson'}
                     </span>
                     <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] font-semibold uppercase text-muted">
@@ -185,8 +222,12 @@ export function LessonEditor({
                   </button>
 
                   {!readOnly && (
-                    <div className="flex items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1">
                       <button
+                        ref={(el) => {
+                          if (el) moveRefs.current.set(`up-${lesson.id}`, el);
+                          else moveRefs.current.delete(`up-${lesson.id}`);
+                        }}
                         type="button"
                         onClick={() => handleMoveUp(idx)}
                         disabled={idx === 0}
@@ -196,6 +237,10 @@ export function LessonEditor({
                         <MoveUpIcon size={12} className="-rotate-90" aria-hidden="true" />
                       </button>
                       <button
+                        ref={(el) => {
+                          if (el) moveRefs.current.set(`down-${lesson.id}`, el);
+                          else moveRefs.current.delete(`down-${lesson.id}`);
+                        }}
                         type="button"
                         onClick={() => handleMoveDown(idx)}
                         disabled={idx === lessons.length - 1}
