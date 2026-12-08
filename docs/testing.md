@@ -2,6 +2,18 @@
 
 **Status: target acceptance plan plus dated implementation evidence; unrecorded checks remain unverified.** Use [setup](../README.md#quick-start) for verified commands when available and SRS sections 8–10 and 15 for acceptance rules.
 
+## BE-10 expanded test harness and core regression verification — 8 December 2026
+
+Replaced hardcoded integration test lists with automatic recursive `*.test.js` discovery and explicit file-count manifests in `scripts/test-discovery.js`, wired into both `npm test` (unit) and `npm run test:integration` (`scripts/database.js`). Implemented reusable isolated session/course fixtures (`server/tests/fixtures/sessions.js`, `server/tests/fixtures/courses.js`) with failure injection and positive `typeflow_test` identity checks.
+
+| Check | Evidence / result |
+| --- | --- |
+| Dynamic discovery & failing-fixture proof | `server/tests/unit/test-harness.test.js` verifies every `server/tests/unit/*.test.js`, `client/tests/unit/*.test.js`, and `server/tests/integration/*.test.js` file is discovered and printed with counts; proves an intentional failing new-test fixture fails execution with a non-zero exit code; proves empty discovery throws |
+| Database target guard | Verified refusal of `typeflow_dev`, remote hosts, non-PostgreSQL protocols, and missing URLs before database access (`scripts/database-target.js`) |
+| Shared fixtures & failure injection | `server/tests/fixtures/sessions.js` (`buildTypingSubmission`, `buildCorrectedPausedSubmission`, `createFailureInjectingClient`, `withIsolatedDatabaseFixture`) and `server/tests/fixtures/courses.js` (`buildFoundationalCourseUnits`, `LEARNER_SKILL_PROFILES`, `createIsolatedCourseFixture`) |
+| Core regression integration suite | `server/tests/integration/regression-harness.test.js` covers mid-transaction atomic rollback + clean retry, identical vs conflicting retry (`409`), cross-user ownership denial (`404`), CSRF rejection (`403`), and concurrent two-session XP aggregation; live PostgreSQL run pending Docker Desktop Linux engine startup (`//./pipe/docker_engine` unavailable in this session) |
+| Static/unit/build checks | Root `npm run lint`, `npm test` (auto-discovered unit suite), and `npm run build` passed |
+
 ## FE-33 supporting/admin acceptance — 27 November 2026
 
 FE-33 is an acceptance and verification task. It confirms supporting flows against their live or explicitly labelled fixture boundaries and records unfinished backend routes separately.
