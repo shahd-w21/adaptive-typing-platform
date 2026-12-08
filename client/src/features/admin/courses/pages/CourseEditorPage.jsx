@@ -472,8 +472,48 @@ function CourseEditorForm({
         </div>
       )}
 
+      {/* Readable Validation Summary Banner (FE-32) */}
+      {(Object.keys(errors).filter((k) => k !== 'general').length > 0 ||
+        validation.issues.some((i) => i.severity === 'error')) && (
+        <div
+          role="alert"
+          tabIndex={-1}
+          className="mb-6 rounded-card border border-error-border bg-error-soft/50 p-4 text-[13px] text-error-text"
+        >
+          <div className="mb-1.5 flex items-center gap-2 font-bold">
+            <AlertCircleIcon size={17} aria-hidden="true" />
+            <span>
+              {t('adminCourses.validationSummaryTitle') ||
+                'Please resolve these course validation items before publishing:'}
+            </span>
+          </div>
+          <ul className="list-disc space-y-1 ps-5">
+            {Object.entries(errors)
+              .filter(([key]) => key !== 'general')
+              .map(([key, msg]) => (
+                <li key={`field-${key}`} className="break-words">
+                  <span className="font-mono font-bold">{key}:</span> {msg}
+                </li>
+              ))}
+            {validation.issues
+              .filter((issue) => issue.severity === 'error')
+              .map((issue, idx) => (
+                <li key={`dag-${issue.code}-${idx}`} className="break-words">
+                  <span dir="ltr" className="font-mono font-bold [unicode-bidi:isolate]">
+                    [{issue.code}]
+                  </span>{' '}
+                  {issue.message}
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
+
       {/* Tab Navigation */}
-      <nav aria-label="Course editor sections" className="mb-6 flex gap-2 border-b border-border-subtle">
+      <nav
+        aria-label="Course editor sections"
+        className="mb-6 flex flex-wrap gap-2 border-b border-border-subtle"
+      >
         <button
           type="button"
           onClick={() => setActiveTab('metadata')}

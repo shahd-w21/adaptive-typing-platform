@@ -161,8 +161,8 @@ export function CoursePreviewPage() {
       </aside>
 
       {/* Header & Preview Controls */}
-      <div className="mb-6 flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-5 md:flex-row md:items-center">
-        <div>
+      <div className="mb-6 flex min-w-0 flex-col items-start justify-between gap-4 border-b border-border-subtle pb-5 md:flex-row md:items-center">
+        <div className="min-w-0 flex-1">
           <Link
             to={`/admin/courses/${encodeURIComponent(course.id)}/edit`}
             className="mb-2 inline-flex items-center gap-1 text-[13px] font-bold text-muted transition-colors hover:text-ink"
@@ -170,13 +170,16 @@ export function CoursePreviewPage() {
             <span className={isRTL ? 'rotate-180' : ''}>←</span>
             <span>{t('adminCourses.backToEditor') || 'Back to Course Editor'}</span>
           </Link>
-          <h1 className="font-display text-[24px] font-extrabold tracking-tight text-ink">
+          <h1
+            dir="auto"
+            className="font-display text-[22px] sm:text-[24px] font-extrabold tracking-tight text-ink break-words"
+          >
             {t('adminCourses.previewHeading') || 'Course Path Preview'}: {course.title}
           </h1>
         </div>
 
         {/* Novice vs Experienced Mode Switcher */}
-        <div className="flex items-center gap-2 rounded-control border border-border-subtle bg-surface p-1 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 rounded-control border border-border-subtle bg-surface p-1 shadow-xs">
           <button
             type="button"
             onClick={() => {

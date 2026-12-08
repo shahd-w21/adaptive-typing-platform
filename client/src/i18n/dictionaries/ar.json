@@ -512,7 +512,11 @@
     "samplesRecorded": "العينات المسجلة",
     "serverEvidence": "بيانات محفوظة على الخادم",
     "averageLatency": "متوسط زمن الاستجابة",
-    "serverTiming": "توقيت مسجل على الخادم"
+    "serverTiming": "توقيت مسجل على الخادم",
+    "loadingCourses": "جارٍ تحميل مسارات الدورات المسجلة…",
+    "courseLabel": "الدورة",
+    "openDedicatedPath": "فتح صفحة مسار الدورة الكاملة",
+    "coursePathsTab": "مسارات الدورات"
   },
   "achievements": {
     "title": "الإنجازات",
@@ -1097,7 +1101,11 @@
     "publishConflictTitle": "تعارض نشر (409)",
     "publishErrorTitle": "فشل النشر",
     "publishing": "جارٍ النشر…",
-    "confirmPublish": "تأكيد ونشر"
+    "confirmPublish": "تأكيد ونشر",
+    "lessonReordered": "تم نقل {title} إلى الموضع {position}.",
+    "lessonDeleted": "تم حذف الدرس {title}.",
+    "unitReordered": "تم نقل {title} إلى الموضع {position}.",
+    "validationSummaryTitle": "يرجى معالجة عناصر التحقق التالية قبل النشر:"
   },
   "achievements": {
     "title": "الإنجازات والمعالم",

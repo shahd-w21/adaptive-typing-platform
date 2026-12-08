@@ -300,18 +300,18 @@ export function CoursePathPage({
       )}
 
       {/* Course Overview Header Card */}
-      <div className="mb-8 rounded-card border border-border-subtle bg-surface p-6 shadow-card sm:p-7">
+      <div className="mb-8 min-w-0 rounded-card border border-border-subtle bg-surface p-5 shadow-card sm:p-7">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="rounded-full bg-learning-soft px-3 py-0.5 text-xs font-bold text-learning-strong border border-learning-accent/20">
                 {t('courses.coursePathTitle')}
               </span>
-              <span className="font-mono text-xs text-muted">
+              <span dir="ltr" className="font-mono text-xs text-muted [unicode-bidi:isolate] break-all">
                 {path.courseVersionId}
               </span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+            <h1 dir="auto" className="font-display text-2xl sm:text-3xl font-bold text-ink break-words">
               {path.courseTitle}
             </h1>
             <p className="mt-1 text-sm text-muted">

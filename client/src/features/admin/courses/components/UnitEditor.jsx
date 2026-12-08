@@ -2,6 +2,7 @@
  * Ordered unit authoring component within course drafts (SYS-58, SYS-62).
  * Enables unit creation, reordering, title/summary authoring, and lesson count tracking.
  */
+import { useState } from 'react';
 import { useTranslation } from '../../../../i18n/useTranslation.js';
 import {
   PlusIcon,
@@ -19,6 +20,7 @@ export function UnitEditor({
   validationIssues = [],
 }) {
   const { t } = useTranslation();
+  const [reorderNotice, setReorderNotice] = useState('');
 
   const allCourseLessons = units.flatMap((unit) =>
     (unit.lessons || []).map((lesson) => ({
@@ -49,6 +51,7 @@ export function UnitEditor({
 
   const handleMoveUp = (index) => {
     if (readOnly || index === 0) return;
+    const moved = units[index];
     const reordered = [...units];
     const temp = reordered[index - 1];
     reordered[index - 1] = reordered[index];
@@ -60,10 +63,15 @@ export function UnitEditor({
       unitIndex: i + 1,
     }));
     onChange(normalized);
+    setReorderNotice(
+      t('adminCourses.unitReordered', { title: moved.title, position: index }) ||
+        `Moved ${moved.title} to position ${index}.`,
+    );
   };
 
   const handleMoveDown = (index) => {
     if (readOnly || index === units.length - 1) return;
+    const moved = units[index];
     const reordered = [...units];
     const temp = reordered[index + 1];
     reordered[index + 1] = reordered[index];
@@ -75,6 +83,10 @@ export function UnitEditor({
       unitIndex: i + 1,
     }));
     onChange(normalized);
+    setReorderNotice(
+      t('adminCourses.unitReordered', { title: moved.title, position: index + 2 }) ||
+        `Moved ${moved.title} to position ${index + 2}.`,
+    );
   };
 
   const handleDeleteUnit = (index) => {
@@ -97,8 +109,11 @@ export function UnitEditor({
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="rounded-card border border-border-subtle bg-surface p-6 shadow-card">
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="sr-only" role="status" aria-live="polite">
+        {reorderNotice}
+      </div>
+      <div className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 shadow-card sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-[18px] font-bold text-ink">

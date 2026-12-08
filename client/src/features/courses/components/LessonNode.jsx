@@ -163,7 +163,8 @@ export function LessonNode({ lesson, onStart, disabled = false }) {
           </div>
 
           <h4
-            className={`font-display text-base font-bold truncate ${
+            dir="auto"
+            className={`font-display text-base font-bold break-words leading-snug ${
               isLocked ? 'text-muted' : 'text-ink'
             }`}
           >
@@ -187,14 +188,14 @@ export function LessonNode({ lesson, onStart, disabled = false }) {
             </p>
           )}
 
-          {/* Target Keys Chips & Criteria */}
+          {/* Target Keys Chips & Criteria (LTR isolated inside Arabic shell) */}
           <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-muted">
             {lesson.keysIntroduced?.length > 0 && (
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <span className="text-[11px] font-medium text-muted">
                   {t('courses.keysFocus')}:
                 </span>
-                <span className="flex flex-wrap gap-1">
+                <span dir="ltr" className="flex flex-wrap gap-1 [unicode-bidi:isolate]">
                   {lesson.keysIntroduced.map((key) => (
                     <kbd
                       key={key}
@@ -208,17 +209,21 @@ export function LessonNode({ lesson, onStart, disabled = false }) {
             )}
 
             {lesson.completionCriteria && (
-              <div className="flex items-center gap-2 text-[11px] text-muted">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
                 {lesson.completionCriteria.minAccuracy && (
-                  <span>
-                    🎯 {lesson.completionCriteria.minAccuracy}%{' '}
-                    {t('courses.minAccuracy')}
+                  <span className="inline-flex items-center gap-1">
+                    <span dir="ltr" className="font-mono font-semibold text-ink [unicode-bidi:isolate]">
+                      {lesson.completionCriteria.minAccuracy}%
+                    </span>{' '}
+                    <span>{t('courses.minAccuracy')}</span>
                   </span>
                 )}
                 {lesson.completionCriteria.targetWpm && (
-                  <span>
-                    ⚡ {lesson.completionCriteria.targetWpm} WPM{' '}
-                    {t('courses.targetWpm')}
+                  <span className="inline-flex items-center gap-1">
+                    <span dir="ltr" className="font-mono font-semibold text-ink [unicode-bidi:isolate]">
+                      {lesson.completionCriteria.targetWpm} WPM
+                    </span>{' '}
+                    <span>{t('courses.targetWpm')}</span>
                   </span>
                 )}
               </div>

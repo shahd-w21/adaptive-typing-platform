@@ -512,7 +512,11 @@
     "samplesRecorded": "Samples recorded",
     "serverEvidence": "Evidence stored by the server",
     "averageLatency": "Average latency",
-    "serverTiming": "Server-recorded timing data"
+    "serverTiming": "Server-recorded timing data",
+    "loadingCourses": "Loading enrolled course paths…",
+    "courseLabel": "Course",
+    "openDedicatedPath": "Open Dedicated Course Path Page",
+    "coursePathsTab": "Course Paths"
   },
   "achievements": {
     "title": "Achievements",
@@ -1097,7 +1101,11 @@
     "publishConflictTitle": "Publication Conflict (409)",
     "publishErrorTitle": "Publication Failed",
     "publishing": "Publishing…",
-    "confirmPublish": "Confirm & Publish"
+    "confirmPublish": "Confirm & Publish",
+    "lessonReordered": "Moved {title} to position {position}.",
+    "lessonDeleted": "Removed lesson {title}.",
+    "unitReordered": "Moved {title} to position {position}.",
+    "validationSummaryTitle": "Please resolve these course validation items before publishing:"
   },
   "achievements": {
     "title": "Achievements & Milestones",
