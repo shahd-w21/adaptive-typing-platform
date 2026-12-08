@@ -105,6 +105,7 @@ function EnrolledCoursePathSection({ onStartExercise }) {
 
 export function LearningPath({ onStartExercise }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('path'); // 'path' | 'map' | 'courses'
   const [selectedKey, setSelectedKey] = useState('f');
 
@@ -188,6 +189,24 @@ export function LearningPath({ onStartExercise }) {
           <p className="text-[16px] leading-[26px] font-normal text-muted">
             {t('learningPath.description')}
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/placement')}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-control bg-surface px-3.5 text-xs font-bold text-ink transition hover:border-learning-accent hover:text-learning-strong"
+            >
+              <span>{t('placement.entryAction') || 'Diagnostic Placement'}</span>
+              <ArrowRightIcon size={12} className="rtl:rotate-180" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/review')}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-control bg-surface px-3.5 text-xs font-bold text-ink transition hover:border-learning-accent hover:text-learning-strong"
+            >
+              <span>{t('review.entryAction') || 'Due Reviews'}</span>
+              <ArrowRightIcon size={12} className="rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div

@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { useCoursePath } from '../hooks/useCoursePath.js';
 import { CoursePath } from '../components/CoursePath.jsx';
+import { CourseEntryCheck } from '../components/CourseEntryCheck.jsx';
 import { Loading } from '../../../components/Loading.jsx';
 import { ErrorMessage } from '../../../components/ErrorMessage.jsx';
 import { ConfirmDialog } from '../../../components/ConfirmDialog.jsx';
@@ -372,6 +373,9 @@ export function CoursePathPage({
           </div>
         </div>
       </div>
+
+      {/* Course Entry Check Recommendation (FE-17, SYS-60-61) */}
+      <CourseEntryCheck courseId={courseId} />
 
       {/* Next Up Hero Card (Server-selected recommended action) */}
       {path.nextAction && (

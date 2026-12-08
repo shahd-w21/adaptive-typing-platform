@@ -15,6 +15,8 @@ import { CourseLibraryPage } from '../../src/features/courses/pages/CourseLibrar
 import { CourseDetailPage } from '../../src/features/courses/pages/CourseDetailPage.jsx';
 import { MyCoursesPage } from '../../src/features/courses/pages/MyCoursesPage.jsx';
 import { CoursePathPage } from '../../src/features/courses/pages/CoursePathPage.jsx';
+import { PlacementPage } from '../../src/features/placement/PlacementPage.jsx';
+import { ReviewPage } from '../../src/features/review/ReviewPage.jsx';
 import { AdminCoursesPage } from '../../src/features/admin/courses/pages/AdminCoursesPage.jsx';
 import { CourseEditorPage } from '../../src/features/admin/courses/pages/CourseEditorPage.jsx';
 import { CoursePreviewPage } from '../../src/features/admin/courses/pages/CoursePreviewPage.jsx';
@@ -43,6 +45,8 @@ function FixtureNavBar({ currentRole, onToggleRole, activeSession, onSimulateCol
     { label: 'Detail (FE-07)', path: '/courses/c-foundations-01' },
     { label: 'My Courses (FE-07)', path: '/my-courses' },
     { label: 'Course Path (FE-12)', path: '/courses/c-foundations-01/path' },
+    { label: 'Placement (FE-17)', path: '/placement' },
+    { label: 'Reviews (FE-17)', path: '/review' },
     { label: 'Admin Courses (FE-22)', path: '/admin/courses' },
     { label: 'New Draft (FE-22)', path: '/admin/courses/new' },
     { label: 'Edit Draft (FE-22/27)', path: '/admin/courses/c-draft-code-01/edit' },
@@ -207,6 +211,32 @@ export function CoursesFixtureApp() {
                     onStartLesson={handleStartLesson}
                     activeSession={activeSession}
                     onAbandonActiveSession={() => setActiveSession(null)}
+                  />
+                }
+              />
+              <Route
+                path="/placement"
+                element={
+                  <PlacementPage
+                    onStartPlacement={(config) =>
+                      handleStartLesson(
+                        { title: config.mode, type: 'placement' },
+                        { courseId: config.courseId || 'placement-diagnostic', enrollmentId: 'no-rewards' }
+                      )
+                    }
+                  />
+                }
+              />
+              <Route
+                path="/review"
+                element={
+                  <ReviewPage
+                    onStartReview={(config) =>
+                      handleStartLesson(
+                        { title: config.mode, type: 'review' },
+                        { courseId: 'spaced-review', enrollmentId: 'review-queue' }
+                      )
+                    }
                   />
                 }
               />
