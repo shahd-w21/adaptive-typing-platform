@@ -406,3 +406,86 @@ export function validateCourseGraph(course) {
   };
 }
 
+/**
+ * Draft placement status DTO pending backend policy gates (FE-17, SYS-16-23, SYS-60).
+ * Placement is diagnostic only: it never awards XP, mastery, or course completion,
+ * and declining placement allows approved beginner entry without unlocking advanced prerequisites.
+ */
+export const placementStatusSchema = z.enum([
+  'eligible',
+  'skipped',
+  'in_progress',
+  'completed',
+  'reused_evidence',
+  'targeted_check',
+]);
+
+export const placementStateSchema = z.object({
+  status: placementStatusSchema,
+  hasPrompted: z.boolean(),
+  shouldPromptOnLogin: z.boolean(),
+  provisionalLevel: z.enum(['beginner', 'intermediate', 'advanced']).nullable().default(null),
+  recommendedStart: z.string().min(1),
+  reason: z.string().min(1),
+  approvedBeginnerEntry: z.boolean().default(true),
+  unlocksAdvancedPrerequisites: z.literal(false).default(false),
+  awardsRewards: z.literal(false).default(false),
+  awardsMastery: z.literal(false).default(false),
+  completesCourse: z.literal(false).default(false),
+  targetKeys: z.array(z.string()).default([]),
+  samplePassage: z.string().default('asdf jkl; fdsa ;lkj fall ask lad sad flask'),
+});
+
+/**
+ * Draft course entry check DTO (SYS-60, SYS-61).
+ * Distinguishes reused compatible shared evidence, targeted checks, and declined beginner entry.
+ */
+export const courseEntryCheckSchema = z.object({
+  courseId: z.string().min(1),
+  status: z.enum([
+    'not_needed',
+    'reused_evidence',
+    'targeted_check',
+    'skipped_beginner_only',
+    'eligible',
+  ]),
+  reason: z.string().min(1),
+  reusedKeys: z.array(z.string()).default([]),
+  missingKeys: z.array(z.string()).default([]),
+  canStartBeginnerEntry: z.boolean().default(true),
+  unlocksAdvancedPrerequisites: z.literal(false).default(false),
+  awardsRewards: z.literal(false).default(false),
+});
+
+/**
+ * Draft due-review and insufficient-evidence DTOs (FE-17, SYS-16-23).
+ * Keeps weak/due keys distinct from keys with insufficient recorded samples.
+ */
+export const reviewItemStatusSchema = z.enum([
+  'weak',
+  'due',
+  'insufficient_coverage',
+]);
+
+export const reviewItemSchema = z.object({
+  id: z.string().min(1),
+  key: z.string().min(1),
+  label: z.string().min(1),
+  status: reviewItemStatusSchema,
+  reason: z.string().min(1),
+  accuracy: z.number().min(0).max(100).nullable(),
+  latencyMs: z.number().nonnegative().nullable(),
+  sampleCount: z.number().int().nonnegative(),
+  requiredSamples: z.number().int().positive(),
+  dueAt: z.string().nullable().default(null),
+  priority: z.enum(['high', 'medium', 'low']).default('medium'),
+});
+
+export const reviewQueueResponseSchema = z.object({
+  dueItems: z.array(reviewItemSchema),
+  insufficientCoverageItems: z.array(reviewItemSchema),
+  totalDueCount: z.number().int().nonnegative(),
+  recommendedPassage: z.string().default(''),
+  reason: z.string().optional(),
+});
+
