@@ -90,6 +90,24 @@ export const officialMetricsSchema = z
     activeDurationMs: z.number().finite().nonnegative(),
   })
   .strict();
+/** Immutable course progression effect persisted alongside an official session result (BE-14). */
+export const courseSessionEffectSchema = z
+  .object({
+    enrollmentId: idSchema,
+    courseId: idSchema,
+    courseVersionId: idSchema,
+    lessonId: z.string().min(1),
+    lessonCompleted: z.boolean(),
+    newlyCompleted: z.boolean(),
+    alreadyCompleted: z.boolean(),
+    courseCompleted: z.boolean(),
+    progressPercent: z.number().min(0).max(100),
+    completedLessonsCount: z.number().int().nonnegative(),
+    totalLessonsCount: z.number().int().nonnegative(),
+    nextLessonId: z.string().min(1).nullable(),
+  })
+  .strict();
+
 // Completed result saved atomically with statistics/rewards on the server.
 // Identical accepted submission retries return the saved result, including XP
 // event IDs. Certificate issuance is not implemented, so certificate is null.
@@ -97,7 +115,7 @@ export const sessionResultSchema = z
   .object({
     sessionId: idSchema,
     status: z.literal('completed'),
-    mode: z.enum(['practice', 'placement']).optional(),
+    mode: sessionModeSchema.optional(),
     metrics: officialMetricsSchema,
     passed: z.boolean(),
     rewards: z.array(
@@ -126,6 +144,7 @@ export const sessionResultSchema = z
         })
         .strict(),
     ),
+    courseEffect: courseSessionEffectSchema.optional(),
     placementDecision: z.any().optional(),
     certificate: z.null(),
   })
