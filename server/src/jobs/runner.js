@@ -48,15 +48,32 @@ export function createJobRunner({
 } = {}) {
   async function claimJob(jobName, { force = false } = {}) {
     const currentTime = now();
-    await database.jobRun.upsert({
-      where: { jobName },
-      update: {},
-      create: {
-        jobName,
-        status: 'idle',
-        nextRunAt: currentTime,
-      },
-    });
+    // Use INSERT ... ON CONFLICT DO NOTHING when available so concurrent workers
+    // never race on Prisma's non-atomic upsert when creating a new JobRun row.
+    if (database.jobRun.createMany) {
+      await database.jobRun.createMany({
+        data: [{
+          jobName,
+          status: 'idle',
+          nextRunAt: currentTime,
+        }],
+        skipDuplicates: true,
+      });
+    } else {
+      try {
+        await database.jobRun.upsert({
+          where: { jobName },
+          update: {},
+          create: {
+            jobName,
+            status: 'idle',
+            nextRunAt: currentTime,
+          },
+        });
+      } catch (error) {
+        if (error?.code !== 'P2002') throw error;
+      }
+    }
 
     const claimed = await database.jobRun.updateMany({
       where: {
