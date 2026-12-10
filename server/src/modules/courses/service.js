@@ -20,6 +20,85 @@ import { HttpError } from '../../middleware/validate.js';
 
 const isUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
+/**
+ * Pure evaluator computing course-lesson progression effects from official server-replayed metrics
+ * and captured assignment thresholds (BE-14, SYS-59, SYS-64).
+ *
+ * Raw accuracy gates progression; failing either raw accuracy or target WPM never marks a lesson
+ * completed. Course completion updates enrollment status without issuing certificates.
+ *
+ * @param {object} params
+ * @param {object} params.enrollment Owned CourseEnrollment row re-read under per-student lock.
+ * @param {object} params.version Captured CourseVersion snapshot.
+ * @param {string} params.lessonId Target lesson ID captured on the session assignment.
+ * @param {object} [params.courseContext] Captured lesson thresholds ({ minAccuracy, targetWpm }).
+ * @param {object} params.metrics Official replayed metrics ({ rawAccuracy, netWpm }).
+ * @param {number} params.accuracyGate Captured settings raw accuracy gate fallback.
+ * @param {Date} params.instant Server submission timestamp.
+ * @returns {{ effect: object, enrollmentUpdate: object }}
+ */
+export function evaluateCourseSessionEffect({
+  enrollment,
+  version,
+  lessonId,
+  courseContext = {},
+  metrics,
+  accuracyGate,
+  gatePassed = true,
+  instant,
+}) {
+  const existingIds = Array.isArray(enrollment.completedLessonIds)
+    ? [...enrollment.completedLessonIds]
+    : [];
+  const alreadyCompleted = existingIds.includes(lessonId);
+
+  const requiredAccuracy =
+    typeof courseContext?.minAccuracy === 'number'
+      ? courseContext.minAccuracy
+      : accuracyGate;
+  const requiredWpm =
+    typeof courseContext?.targetWpm === 'number' && courseContext.targetWpm > 0
+      ? courseContext.targetWpm
+      : 0;
+
+  const meetsAccuracy =
+    typeof metrics?.rawAccuracy === 'number' && metrics.rawAccuracy >= requiredAccuracy;
+  const meetsSpeed =
+    requiredWpm <= 0 || (typeof metrics?.netWpm === 'number' && metrics.netWpm >= requiredWpm);
+  const lessonCompleted = Boolean(gatePassed) && meetsAccuracy && meetsSpeed;
+
+  const newlyCompleted = lessonCompleted && !alreadyCompleted;
+  const nextCompletedIds = newlyCompleted ? [...existingIds, lessonId] : existingIds;
+  const summary = summarizeEnrollmentProgress(version, nextCompletedIds);
+  const courseCompleted =
+    summary.totalLessonsCount > 0 &&
+    summary.completedLessonsCount === summary.totalLessonsCount;
+
+  const effect = {
+    enrollmentId: enrollment.id,
+    courseId: enrollment.courseId,
+    courseVersionId: enrollment.courseVersionId,
+    lessonId,
+    lessonCompleted,
+    newlyCompleted,
+    alreadyCompleted,
+    courseCompleted,
+    progressPercent: summary.progressPercent,
+    completedLessonsCount: summary.completedLessonsCount,
+    totalLessonsCount: summary.totalLessonsCount,
+    nextLessonId: summary.currentLesson?.id ?? null,
+  };
+
+  const enrollmentUpdate = {
+    completedLessonIds: nextCompletedIds,
+    lastActiveAt: instant,
+    status: courseCompleted ? 'completed' : enrollment.status,
+    completedAt: courseCompleted ? (enrollment.completedAt ?? instant) : enrollment.completedAt,
+  };
+
+  return { effect, enrollmentUpdate };
+}
+
 /** Convert persistence rows into the public, validated course summary DTO. */
 function summaryOf(course, version) {
   const units = normalizeUnits(version);

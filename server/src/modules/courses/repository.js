@@ -99,6 +99,15 @@ export function createCourseRepository(database) {
       });
     },
 
+    /** Atomically update an owned enrollment's completed lesson IDs and status inside a session transaction. */
+    async updateEnrollmentProgress(enrollmentId, data) {
+      return database.courseEnrollment.update({
+        where: { id: enrollmentId },
+        data,
+        include: { course: true, courseVersion: true },
+      });
+    },
+
     /** List all admin course versions (drafts, published, archived) with optional filters. */
     async listAdminVersions({ search, status = 'all', level, topic } = {}) {
       const where = {};

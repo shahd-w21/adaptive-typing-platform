@@ -17,6 +17,9 @@ import { createGenerationService } from '../generation/service.js';
 import { validateExerciseText } from '../generation/validator.js';
 import { scoreSession, SCORING_VERSION } from '../scoring/scoreSession.js';
 import { rewards } from '../gamification/rules.js';
+import { resolveLessonAlphabet } from '../courses/progress.js';
+import { createCourseRepository } from '../courses/repository.js';
+import { evaluateCourseSessionEffect } from '../courses/service.js';
 import {
   CONTENT_VALIDATION_VERSION,
   GENERATION_SPEC_VERSION,
@@ -176,12 +179,55 @@ export function createSessionService({
           if (!lesson) {
             throw new HttpError(404, 'NOT_FOUND', 'Lesson not found');
           }
+          const completedLessonIds = new Set(
+            Array.isArray(enrollment.completedLessonIds) ? enrollment.completedLessonIds : [],
+          );
+          const prerequisites = Array.isArray(lesson.prerequisites)
+            ? lesson.prerequisites.map(String)
+            : [];
+          const missingPrereqs = prerequisites.filter(id => !completedLessonIds.has(id));
+          if (missingPrereqs.length > 0) {
+            throw new HttpError(
+              409,
+              'PREREQUISITES_UNMET',
+              `Lesson prerequisites are not yet completed: ${missingPrereqs.join(', ')}`,
+            );
+          }
           const tags = Array.isArray(enrollment.courseVersion.tags)
             ? enrollment.courseVersion.tags.map(String)
             : [];
+          const keysIntroduced = Array.isArray(lesson.keysIntroduced)
+            ? lesson.keysIntroduced.map(String)
+            : [];
+          // Resolve the lesson alphabet from its captured version snapshot only so
+          // unrelated global key unlocks never silently widen course lesson exercises.
+          const allowedAlphabet = resolveLessonAlphabet(lesson, enrollment.courseVersion, {
+            includePriorCourseLessons: true,
+            includeSpace: true,
+          });
           courseInfo = {
-            level: enrollment.courseVersion.level,
-            keysIntroduced: Array.isArray(lesson.keysIntroduced) ? lesson.keysIntroduced.map(String) : [],
+            level: lesson.difficulty ?? enrollment.courseVersion.level,
+            keysIntroduced,
+            allowedAlphabet,
+            courseContext: {
+              enrollmentId: enrollment.id,
+              courseId: enrollment.courseId,
+              courseVersionId: enrollment.courseVersionId,
+              versionLabel: enrollment.courseVersion.versionLabel ?? null,
+              lessonId: lesson.id,
+              lessonType: lesson.type ?? 'lesson',
+              difficulty: lesson.difficulty ?? enrollment.courseVersion.level ?? null,
+              minAccuracy:
+                typeof lesson.completionCriteria?.minAccuracy === 'number'
+                  ? lesson.completionCriteria.minAccuracy
+                  : null,
+              targetWpm:
+                typeof lesson.completionCriteria?.targetWpm === 'number'
+                  ? lesson.completionCriteria.targetWpm
+                  : null,
+              allowedAlphabet,
+              keysIntroduced,
+            },
             context: {
               versionId: enrollment.courseVersionId,
               lessonId: lesson.id,
@@ -213,12 +259,17 @@ export function createSessionService({
           throw new HttpError(409, 'PLACEMENT_UNAVAILABLE', 'Placement has already been completed');
         }
         selectedKeys = [...'abcdefghijklmnopqrstuvwxyz'].map(key => ({ key, accuracy: null, avgMs: null, status: 'in_progress' }));
-      } else if (input.mode === 'lesson') {
+      } else if (input.mode === 'lesson' || (input.mode === 'practice' && startState.courseInfo)) {
         if (startState.courseInfo) {
-          const scoped = startState.courseInfo.keysIntroduced.length > 0
-            ? startState.allKeys.filter(row => startState.courseInfo.keysIntroduced.includes(row.key))
-            : [];
-          selectedKeys = scoped.length > 0 ? scoped : startState.allKeys;
+          const statsByKey = new Map(startState.allKeys.map(row => [row.key, row]));
+          const lessonChars = startState.courseInfo.allowedAlphabet.filter(ch => ch !== ' ');
+          if (lessonChars.length > 0) {
+            selectedKeys = lessonChars.map(
+              key => statsByKey.get(key) ?? { key, accuracy: null, avgMs: null, status: 'in_progress' },
+            );
+          } else {
+            selectedKeys = startState.allKeys;
+          }
           modeFields = {
             enrollmentId: input.enrollmentId,
             lessonId: input.lessonId,
@@ -235,7 +286,12 @@ export function createSessionService({
           throw new HttpError(409, 'NO_REVIEWS_DUE', 'There are no mastered keys due for review');
         }
         selectedKeys = startState.dueReviews;
-        modeFields = { reviewKeys: selectedKeys.map(row => row.key) };
+        modeFields = {
+          reviewKeys: selectedKeys.map(row => row.key),
+          ...(startState.courseInfo
+            ? { enrollmentId: input.enrollmentId, lessonId: input.lessonId }
+            : {}),
+        };
       } else if (input.mode === 'timed') {
         durationMs = input.durationSeconds * 1000;
       } else if (input.mode === 'certified') {
@@ -249,10 +305,14 @@ export function createSessionService({
         throw new HttpError(503, 'CONTENT_NOT_READY', 'No unlocked curriculum is available');
       }
       if (input.mode === 'practice' || input.mode === 'lesson') {
+        const selectedKeySet = new Set(selectedKeys.map(row => row.key));
+        const eligibleDueReviews = input.mode === 'practice'
+          ? startState.dueReviews.filter(row => selectedKeySet.has(row.key))
+          : [];
         modeFields.focusKeys = selectPracticeFocus(
           selectedKeys,
           startState.targetWpm,
-          input.mode === 'practice' ? startState.dueReviews : [],
+          eligibleDueReviews,
         );
       }
       if (input.mode === 'review') {
@@ -384,6 +444,7 @@ export function createSessionService({
         maxKeystrokes: durationMs ? MAX_SESSION_KEYSTROKES : parsed.data.maxKeystrokes,
         ...(durationMs ? { durationMs } : {}),
         ...modeFields,
+        ...(startState.courseInfo ? { courseContext: startState.courseInfo.courseContext } : {}),
         ...(generation ? { generation } : {}),
       };
       const startedAt = now();
@@ -551,6 +612,33 @@ export function createSessionService({
             },
           });
         }
+        let courseEffect = null;
+        const boundEnrollmentId = rules.courseContext?.enrollmentId ?? rules.enrollmentId;
+        const boundLessonId = rules.courseContext?.lessonId ?? rules.lessonId;
+        if (boundEnrollmentId && boundLessonId && modePolicy.updatesLearning) {
+          // Re-read the owned enrollment inside the per-student FOR UPDATE lock so
+          // concurrent two-course or multi-lesson submissions merge losslessly and
+          // roll back atomically if any persistence write fails.
+          const txCourseRepo = createCourseRepository(tx);
+          const enrollment = await txCourseRepo.findOwnedEnrollment(userId, boundEnrollmentId);
+          if (enrollment) {
+            const evaluation = evaluateCourseSessionEffect({
+              enrollment,
+              version: enrollment.courseVersion,
+              lessonId: boundLessonId,
+              courseContext: rules.courseContext ?? {},
+              metrics: score.metrics,
+              accuracyGate: rules.accuracyGate,
+              gatePassed: session.mode === 'review' ? passed : true,
+              instant,
+            });
+            await txCourseRepo.updateEnrollmentProgress(
+              enrollment.id,
+              evaluation.enrollmentUpdate,
+            );
+            courseEffect = evaluation.effect;
+          }
+        }
         const result = {
           sessionId,
           status: 'completed',
@@ -576,6 +664,7 @@ export function createSessionService({
             }))
             .sort((a, b) => b.errors - a.errors)
             .slice(0, 5),
+          ...(courseEffect ? { courseEffect } : {}),
           certificate: null,
         };
 
