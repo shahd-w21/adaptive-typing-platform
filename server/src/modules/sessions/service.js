@@ -16,7 +16,7 @@ import { keyWeight, selectPracticeFocus } from '../generation/fallbackGenerator.
 import { createGenerationService } from '../generation/service.js';
 import { validateExerciseText } from '../generation/validator.js';
 import { scoreSession, SCORING_VERSION } from '../scoring/scoreSession.js';
-import { rewards } from '../gamification/rules.js';
+import { applySessionRewards } from '../gamification/service.js';
 import { resolveLessonAlphabet } from '../courses/progress.js';
 import { createCourseRepository } from '../courses/repository.js';
 import { evaluateCourseSessionEffect } from '../courses/service.js';
@@ -572,9 +572,6 @@ export function createSessionService({
           : session.mode === 'review'
             ? reviewAssessment?.passed ?? false
             : score.metrics.rawAccuracy >= rules.accuracyGate;
-        const reward = modePolicy.earnsRewards
-          ? rewards(score, { ...user, timezone: rules.timezone }, rules, instant)
-          : { xpEarned: 0, xp: user.xp, level: user.level, streak: user.streak };
         const keyChanges = modePolicy.updatesLearning
           ? await updateKeyProgress(tx, userId, score.keyStats, { ...rules, passed }, instant)
           : session.mode === 'placement'
@@ -587,31 +584,14 @@ export function createSessionService({
         if (session.mode === 'placement') {
           await tx.user.update({ where: { id: userId }, data: { placementDone: true } });
         }
-        if (modePolicy.earnsRewards) {
-          await tx.user.update({
-            where: { id: userId },
-            data: {
-              xp: reward.xp,
-              level: reward.level,
-              streak: reward.streak,
-              ...(reward.xpEarned ? { lastPracticeDate: reward.today } : {}),
-            },
-          });
-        }
-        if (reward.xpEarned) {
-          await tx.dailyActivity.upsert({
-            where: { userId_localDate: { userId, localDate: reward.today } },
-            create: {
-              userId,
-              localDate: reward.today,
-              timezone: rules.timezone,
-              durationMs: score.metrics.activeDurationMs,
-            },
-            update: {
-              durationMs: { increment: score.metrics.activeDurationMs },
-            },
-          });
-        }
+        const reward = await applySessionRewards(tx, {
+          userId,
+          session,
+          score,
+          rules,
+          modePolicy,
+          instant,
+        });
         let courseEffect = null;
         const boundEnrollmentId = rules.courseContext?.enrollmentId ?? rules.enrollmentId;
         const boundLessonId = rules.courseContext?.lessonId ?? rules.lessonId;
@@ -644,13 +624,11 @@ export function createSessionService({
           status: 'completed',
           metrics: score.metrics,
           passed,
-          rewards: reward.xpEarned
-            ? [{ id: `xp:${sessionId}`, type: 'xp', amount: reward.xpEarned }]
-            : [],
+          rewards: reward.rewards,
           xpEarned: reward.xpEarned,
           xp: reward.xp,
           level: reward.level,
-          leveledUp: reward.level > user.level,
+          leveledUp: reward.leveledUp,
           streak: reward.streak,
           masteredKeys: keyChanges.mastered,
           unlockedKeys: keyChanges.unlocked,
