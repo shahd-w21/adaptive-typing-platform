@@ -330,3 +330,21 @@ model GenerationAttempt {
   @@index([userId, createdAt])
   @@index([outcome, createdAt])
 }
+
+// Durable coordination, lease claims, and checkpoints for maintenance and pre-generation jobs.
+model JobRun {
+  jobName             String    @id
+  status              String    @default("idle")
+  claimOwner          String?
+  claimExpiresAt      DateTime?
+  lastStartedAt       DateTime?
+  lastCompletedAt     DateTime?
+  nextRunAt           DateTime  @default(now())
+  checkpoint          Json?
+  consecutiveFailures Int       @default(0)
+  lastErrorSummary    String?
+  updatedAt           DateTime  @updatedAt
+
+  @@index([status, nextRunAt])
+  @@index([claimExpiresAt])
+}
