@@ -58,6 +58,25 @@ export const courseCatalogQuerySchema = z.object({
 
 export const courseDetailResponseSchema = courseDetailSchema;
 
+/** Admin lesson authoring schema within course draft units (SYS-58, SYS-59, SYS-63). */
+export const adminLessonAuthoringSchema = z.object({
+  id: z.string().min(1),
+  lessonIndex: z.number().int().nonnegative(),
+  title: z.string().min(1, 'Lesson title is required'),
+  type: z.enum(['lesson', 'practice', 'checkpoint', 'review']).default('lesson'),
+  keysIntroduced: z.array(z.string()).optional().default([]),
+  allowedModes: z.array(z.string()).optional().default(['practice']),
+  difficulty: courseLevelSchema.optional().default('beginner'),
+  contentRef: z.string().optional().default(''),
+  prerequisites: z.array(z.string()).optional().default([]),
+  completionCriteria: z
+    .object({
+      minAccuracy: z.number().min(0).max(100).optional().default(92),
+      targetWpm: z.number().nonnegative().optional().default(20),
+    })
+    .optional(),
+});
+
 /** Admin unit authoring schema within course drafts */
 export const adminUnitAuthoringSchema = z.object({
   id: z.string().min(1),
@@ -65,7 +84,7 @@ export const adminUnitAuthoringSchema = z.object({
   title: z.string().min(1, 'Unit title is required'),
   description: z.string().default(''),
   lessonCount: z.number().int().nonnegative().default(0),
-  lessons: z.array(z.any()).optional().default([]),
+  lessons: z.array(adminLessonAuthoringSchema).optional().default([]),
 });
 
 /** Admin course metadata schema (SYS-58, SYS-62) */
@@ -201,5 +220,75 @@ export const courseSessionContextSchema = z.object({
   enrollmentId: z.string().min(1),
   lessonId: z.string().min(1),
   mode: z.string().default('practice'),
+});
+
+/** Single validation diagnostic from course graph & feasibility validation (SYS-58, SYS-62, SYS-63). */
+export const courseValidationIssueSchema = z.object({
+  severity: z.enum(['error', 'warning']),
+  code: z.string().min(1),
+  nodeId: z.string().optional(),
+  unitId: z.string().optional(),
+  message: z.string().min(1),
+});
+
+/** Course validation response DTO. */
+export const courseValidationResponseSchema = z.object({
+  valid: z.boolean(),
+  issues: z.array(courseValidationIssueSchema),
+});
+
+/** Admin course list query parameters. */
+export const adminCourseListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(['all', 'draft', 'published', 'archived']).default('all'),
+  level: z.union([courseLevelSchema, z.literal('all')]).optional(),
+  topic: z.union([courseTopicSchema, z.literal('all')]).optional(),
+});
+
+/** Request body to create a new course with its initial draft version. */
+export const createAdminCourseRequestSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1, 'Slug is required')
+    .max(80)
+    .regex(/^[a-z0-9-]+$/, 'Slug must consist of lowercase letters, numbers, and hyphens'),
+  versionLabel: z.string().trim().min(1).max(40).default('v1.0.0-draft'),
+  title: z.string().trim().min(1, 'Title is required').max(160),
+  description: z.string().max(2000).default(''),
+  level: courseLevelSchema.default('beginner'),
+  topic: courseTopicSchema.default('foundations'),
+  estimatedHours: z.number().positive('Estimated hours must be a positive number'),
+  keyFocus: z.string().trim().min(1, 'Key focus is required').max(200),
+  tags: z.array(z.string().trim().min(1)).default([]),
+  prerequisites: z.array(z.string().trim().min(1)).default([]),
+  objectives: z.array(z.string().trim().min(1)).min(1, 'At least one learning objective is required'),
+  units: z.array(adminUnitAuthoringSchema).default([]),
+});
+
+/** Request body to update an existing draft version with optimistic concurrency revision. */
+export const updateAdminCourseRequestSchema = createAdminCourseRequestSchema
+  .omit({ slug: true })
+  .extend({
+    slug: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .regex(/^[a-z0-9-]+$/)
+      .optional(),
+    expectedRevision: z.number().int().positive(),
+    forceSave: z.boolean().optional().default(false),
+  });
+
+/** Request body to publish a validated course draft into an immutable snapshot. */
+export const publishCourseRequestSchema = z.object({
+  versionLabel: z.string().trim().min(1).max(40).optional(),
+  expectedRevision: z.number().int().positive().optional(),
+});
+
+/** Request body for non-persistent admin course path preview (SYS-63). */
+export const previewCourseRequestSchema = z.object({
+  mode: z.enum(['novice', 'experienced']).default('novice'),
 });
 
