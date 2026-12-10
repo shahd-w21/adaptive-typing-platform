@@ -71,15 +71,22 @@ All generated and fallback text passes the same applicable checks. Theme and nat
 
 Blocked words are normalized with Unicode compatibility decomposition, diacritics removed and case folded, then compared as whole tokens. Punctuation separates tokens and apostrophes are removed during normalization. Thus `ass` blocks the token `ASS` but does not block `class`, `pass` or `lass`; tests cover these innocent substrings. The starter blocked list is team-authored and must be reviewed when changed.
 
-## Course authoring — approved model, content schema pending
+## Course authoring and reviewed starter courses (BE-12 / BE-15)
 
-See [SRS section 9.6](srs.md#course-proposal) for approved policy. This is an authoring checklist; the exact content schema/importer is not agreed or implemented. `server/prisma/content/courses/` reserves a place for reviewed course outlines and is not read by the current seed.
+See [SRS section 9.6](srs.md#course-proposal) for approved policy. `server/prisma/content/courses/` holds the two team-reviewed starter course definitions validated by `npm run content:validate` and imported non-destructively by `server/src/modules/courses/importer.js` (`importReviewedCourses`) and `server/prisma/seed.js`:
+
+| File | Slug & Version | Path Role | Source / Licence | Units / Lessons |
+| --- | --- | --- | --- | --- |
+| [`foundations-touch-typing.json`](../server/prisma/content/courses/foundations-touch-typing.json) | `foundations-touch-typing` (`v1.0.0`) | Complete beginner foundational path ending in a criteria-gated checkpoint | `team-authored` / `team-authored` | 3 units, 7 lessons |
+| [`fluency-and-cadence.json`](../server/prisma/content/courses/fluency-and-cadence.json) | `fluency-and-cadence` (`v1.0.0`) | Intermediate fluency/digraph path overlapping shared QWERTY keys with separate progress | `team-authored` / `team-authored` | 2 units, 4 lessons |
+
+Every reviewed course file must declare `slug`, `versionLabel`, `source`, `license`, `objectives`, ordered `units`/`lessons`, same-version `prerequisites`, attainable `completionCriteria`, and an explicit final `checkpoint` lesson. Validation reuses BE-12's `validateCourseDraft` (checking cycles, unreachable lessons, completion bounds, and alphabet/fallback feasibility without requiring any external LLM). Re-running `npm run db:seed` or `importReviewedCourses` adds only missing `(course, versionLabel)` snapshots and never overwrites existing authored or published versions or user accounts.
 
 For each course, propose a title/summary, objectives, learner level, entry requirements, supported English QWERTY scope and ordered units. Each lesson references shared key groups/skills, prerequisites, permitted activity modes, difficulty/length bounds, optional theme/word lists and objective/completion rules. Reuse shared skill definitions rather than cloning keys per course. Admins define what to learn; generated exercise text can vary per learner. A themed title never permits locked characters.
 
 Preview both novice and experienced learner paths, plus skipped placement, weak/unknown evidence, due reviews and unavailable LLM service. Validate cycles, unreachable lessons, version-owned references, safe content, attainable objectives and a feasible fallback for every activity before publication. Numeric mastery/scoring thresholds remain versioned policies from the SRS, not unchecked lesson text. Review completion/checkpoint rules and initial course outlines with the team before authoring a large catalog.
 
-Published curriculum changes create a successor draft; retain old versions for existing progress and assignments. Mark empty scaffold JSON as placeholders until the importer and reviewed schema exist. Course metadata and authored exercise content are not automatically translated by the LLM. Interface labels/status explanations follow existing English/Arabic UI rules.
+Published curriculum changes create a successor draft; retain old versions for existing progress and assignments. Course metadata and authored exercise content are not automatically translated by the LLM. Interface labels/status explanations follow existing English/Arabic UI rules.
 
 ## Interface language versus typing content
 

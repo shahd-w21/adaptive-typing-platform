@@ -5,6 +5,7 @@ import { createDatabase } from '../src/db/prisma.js';
 import { assertLocalDatabase } from '../../scripts/database-target.js';
 import { seedStarter } from '../src/modules/settings/starter.js';
 import { getValidatedContent } from '../src/modules/generation/content.js';
+import { importReviewedCourses } from '../src/modules/courses/importer.js';
 
 // Public, synthetic development credentials; never provision these accounts in production.
 export const developmentAdmin = Object.freeze({
@@ -294,8 +295,11 @@ export async function seedDevelopmentCourses(database, config) {
     },
   ];
 
-  let createdCount = 0;
-  let updatedCount = 0;
+  const content = await getValidatedContent();
+  const reviewedResult = await importReviewedCourses(database, { content });
+
+  let createdCount = reviewedResult.createdCount;
+  let skippedCount = reviewedResult.skippedCount;
   for (const item of starterCourses) {
     const course = await database.course.upsert({
       where: { slug: item.slug },
@@ -312,40 +316,34 @@ export async function seedDevelopmentCourses(database, config) {
       },
     });
 
-    const versionData = {
-      title: item.title,
-      description: item.description,
-      level: item.level,
-      topic: item.topic,
-      status: 'published',
-      estimatedHours: item.estimatedHours,
-      keyFocus: item.keyFocus,
-      tags: item.tags,
-      prerequisites: item.prerequisites,
-      objectives: item.objectives,
-      units: item.units,
-    };
-
+    // Preserve published snapshots and authored edits; seeds add missing starter versions only.
     if (existingVersion) {
-      await database.courseVersion.update({
-        where: { id: existingVersion.id },
-        data: versionData,
-      });
-      updatedCount += 1;
-    } else {
-      await database.courseVersion.create({
-        data: {
-          courseId: course.id,
-          versionLabel: item.versionLabel,
-          ...versionData,
-          publishedAt: new Date(),
-        },
-      });
-      createdCount += 1;
+      skippedCount += 1;
+      continue;
     }
+
+    await database.courseVersion.create({
+      data: {
+        courseId: course.id,
+        versionLabel: item.versionLabel,
+        title: item.title,
+        description: item.description,
+        level: item.level,
+        topic: item.topic,
+        status: 'published',
+        estimatedHours: item.estimatedHours,
+        keyFocus: item.keyFocus,
+        tags: item.tags,
+        prerequisites: item.prerequisites,
+        objectives: item.objectives,
+        units: item.units,
+        publishedAt: new Date(),
+      },
+    });
+    createdCount += 1;
   }
 
-  return { createdCount, updatedCount };
+  return { createdCount, skippedCount, updatedCount: 0 };
 }
 
 /**
@@ -641,8 +639,8 @@ async function main() {
         : `Kept existing account unchanged: ${developmentAdmin.email}`);
 
       await seedDevelopmentCatalogData(database, config);
-      const { createdCount, updatedCount } = await seedDevelopmentCourses(database, config);
-      console.log(`Starter development courses ready (${createdCount} created, ${updatedCount} updated).`);
+      const { createdCount, skippedCount } = await seedDevelopmentCourses(database, config);
+      console.log(`Starter development courses ready (${createdCount} created, ${skippedCount} preserved unchanged).`);
 
       const studentResult = await seedDevelopmentStudentAndActivity(database, config);
       console.log(studentResult.created
