@@ -199,7 +199,7 @@ export function LearningPath({ onStartExercise }) {
             <button
               type="button"
               onClick={() => navigate('/placement')}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-control bg-surface px-3.5 text-xs font-bold text-ink transition hover:border-learning-accent hover:text-learning-strong"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-control bg-surface px-3.5 text-xs font-bold text-ink transition hover:border-learning-accent hover:text-learning-strong"
             >
               <span>{t('placement.entryAction') || 'Diagnostic Placement'}</span>
               <ArrowRightIcon size={12} className="rtl:rotate-180" aria-hidden="true" />
@@ -207,7 +207,7 @@ export function LearningPath({ onStartExercise }) {
             <button
               type="button"
               onClick={() => navigate('/review')}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-control bg-surface px-3.5 text-xs font-bold text-ink transition hover:border-learning-accent hover:text-learning-strong"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-control bg-surface px-3.5 text-xs font-bold text-ink transition hover:border-learning-accent hover:text-learning-strong"
             >
               <span>{t('review.entryAction') || 'Due Reviews'}</span>
               <ArrowRightIcon size={12} className="rtl:rotate-180" aria-hidden="true" />
@@ -222,7 +222,7 @@ export function LearningPath({ onStartExercise }) {
             type="button"
             onClick={() => setActiveTab('path')}
             className={[
-                "py-2 px-4.5 rounded-full border-0 cursor-pointer font-bold text-[14px]",
+              "min-h-11 py-2 px-4.5 rounded-full border-0 cursor-pointer font-bold text-[14px]",
               activeTab === 'path' ? 'bg-surface text-ink shadow-card' : 'bg-transparent text-muted shadow-none',
             ].filter(Boolean).join(' ')}
           >
@@ -232,7 +232,7 @@ export function LearningPath({ onStartExercise }) {
             type="button"
             onClick={() => setActiveTab('map')}
             className={[
-                "py-2 px-4.5 rounded-full border-0 cursor-pointer font-bold text-[14px]",
+              "min-h-11 py-2 px-4.5 rounded-full border-0 cursor-pointer font-bold text-[14px]",
               activeTab === 'map' ? 'bg-surface text-ink shadow-card' : 'bg-transparent text-muted shadow-none',
             ].filter(Boolean).join(' ')}
           >
@@ -242,7 +242,7 @@ export function LearningPath({ onStartExercise }) {
             type="button"
             onClick={() => setActiveTab('courses')}
             className={[
-              "py-2 px-4.5 rounded-full border-0 cursor-pointer font-bold text-[14px]",
+              "min-h-11 py-2 px-4.5 rounded-full border-0 cursor-pointer font-bold text-[14px]",
               activeTab === 'courses' ? 'bg-surface text-ink shadow-card' : 'bg-transparent text-muted shadow-none',
             ].filter(Boolean).join(' ')}
           >

@@ -391,7 +391,7 @@ export function TypingSessionPage({
           {/* Live Provisional Metrics Bar */}
           {!reducedPressure ? (
             <div className="flex items-center gap-4">
-              <div className="text-right">
+              <div className="text-end">
                 <div className="text-[11px] text-muted font-bold">
                   {t('typing.liveProvisional')}
                 </div>

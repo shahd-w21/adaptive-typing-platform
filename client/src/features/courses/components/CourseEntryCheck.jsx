@@ -25,7 +25,7 @@ export function CourseEntryCheck({ courseId, onStartTargetedCheck }) {
       aria-label={t('courses.entryCheckTitle') || 'Course Entry Check'}
       className={`mb-6 rounded-card border p-4 shadow-xs ${
         isReused
-          ? 'border-purple-200 bg-purple-50/60 dark:border-purple-900/60 dark:bg-purple-950/20'
+          ? 'border-learning-accent/30 bg-terrace-blue'
           : isTargeted
             ? 'border-learning-accent/40 bg-learning-soft/30'
             : 'border-border-subtle bg-subtle/50'
@@ -36,7 +36,7 @@ export function CourseEntryCheck({ courseId, onStartTargetedCheck }) {
           {isReused ? (
             <CheckIcon
               size={18}
-              className="mt-0.5 shrink-0 text-purple-700 dark:text-purple-300"
+              className="mt-0.5 shrink-0 text-learning-strong"
               aria-hidden="true"
             />
           ) : (
@@ -86,7 +86,7 @@ export function CourseEntryCheck({ courseId, onStartTargetedCheck }) {
                   navigate('/placement');
                 }
               }}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-action-primary px-4 text-xs font-bold text-action-foreground hover:bg-action-hover"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-action-primary px-4 text-xs font-bold text-action-foreground hover:bg-action-hover"
             >
               <PlayIcon size={13} aria-hidden="true" />
               <span>{t('courses.entryCheckStartAction') || 'Open Entry Check'}</span>
@@ -97,7 +97,7 @@ export function CourseEntryCheck({ courseId, onStartTargetedCheck }) {
             <button
               type="button"
               onClick={() => navigate('/placement')}
-              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border-control bg-surface px-3.5 text-xs font-bold text-ink hover:bg-subtle"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border-control bg-surface px-3.5 text-xs font-bold text-ink hover:bg-subtle"
             >
               <span>{t('courses.entryCheckReviewStatus') || 'Placement Details'}</span>
               <ArrowRightIcon size={13} className="rtl:rotate-180" aria-hidden="true" />
