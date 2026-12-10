@@ -98,5 +98,103 @@ export function createCourseRepository(database) {
         include: { course: true, courseVersion: true },
       });
     },
+
+    /** List all admin course versions (drafts, published, archived) with optional filters. */
+    async listAdminVersions({ search, status = 'all', level, topic } = {}) {
+      const where = {};
+      if (status && status !== 'all') where.status = status;
+      if (level && level !== 'all') where.level = level;
+      if (topic && topic !== 'all') where.topic = topic;
+      if (search) {
+        where.OR = [
+          { title: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+          { keyFocus: { contains: search, mode: 'insensitive' } },
+          { versionLabel: { contains: search, mode: 'insensitive' } },
+          { course: { slug: { contains: search, mode: 'insensitive' } } },
+        ];
+      }
+      return database.courseVersion.findMany({
+        where,
+        include: { course: true },
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+      });
+    },
+
+    /** Resolve an admin CourseVersion by version UUID, course UUID, or course slug. */
+    async findAdminVersion(identifier) {
+      const uuidPattern =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (uuidPattern.test(identifier)) {
+        const byVersion = await database.courseVersion.findUnique({
+          where: { id: identifier },
+          include: { course: true },
+        });
+        if (byVersion) return byVersion;
+
+        return database.courseVersion.findFirst({
+          where: { courseId: identifier },
+          include: { course: true },
+          orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+        });
+      }
+
+      const course = await database.course.findUnique({
+        where: { slug: identifier },
+        include: {
+          versions: {
+            orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+            take: 1,
+          },
+        },
+      });
+      if (!course || !course.versions[0]) return null;
+      return { ...course.versions[0], course };
+    },
+
+    /** Create a new stable Course record along with its initial draft CourseVersion. */
+    async createCourseWithDraft({ slug, versionData }) {
+      const course = await database.course.create({
+        data: {
+          slug,
+          versions: {
+            create: versionData,
+          },
+        },
+        include: {
+          versions: true,
+        },
+      });
+      return { ...course.versions[0], course };
+    },
+
+    /** Create an additional CourseVersion (e.g., successor draft) under an existing Course. */
+    async createCourseVersion(courseId, versionData) {
+      return database.courseVersion.create({
+        data: {
+          ...versionData,
+          courseId,
+        },
+        include: { course: true },
+      });
+    },
+
+    /** Update an existing CourseVersion row by ID. */
+    async updateCourseVersion(versionId, data) {
+      return database.courseVersion.update({
+        where: { id: versionId },
+        data,
+        include: { course: true },
+      });
+    },
+
+    /** List existing version labels for a course to generate collision-free successor labels. */
+    async listVersionLabels(courseId) {
+      const rows = await database.courseVersion.findMany({
+        where: { courseId },
+        select: { versionLabel: true },
+      });
+      return rows.map((row) => row.versionLabel);
+    },
   };
 }

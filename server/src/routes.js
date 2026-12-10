@@ -6,6 +6,7 @@ import { createAuthMiddleware, requireRole } from './middleware/auth.js';
 import { createPathService } from './modules/path/service.js';
 import { certificateRoutes } from './modules/certificates/routes.js';
 import { courseRoutes } from './modules/courses/routes.js';
+import { adminCourseRoutes } from './modules/courses/adminRoutes.js';
 import { createCourseService } from './modules/courses/service.js';
 import { idSchema } from '@typeflow/shared';
 import { parse } from './middleware/validate.js';
@@ -37,5 +38,6 @@ export function createRoutes(deps) {
     });
   }
   router.get('/admin/ping', authenticate, requireRole('ADMIN'), (_req, res) => res.json({ message: 'Welcome, admin' }));
+  router.use('/admin/courses', adminCourseRoutes(deps));
   return router;
 }
