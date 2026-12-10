@@ -101,7 +101,7 @@ export function PlacementPage({ onStartPlacement }) {
     },
     reused_evidence: {
       badge: t('placement.statusReused') || 'Shared Evidence Reused',
-      badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300',
+      badgeClass: 'bg-terrace-blue text-learning-strong border border-learning-accent/30',
       heading: t('placement.reusedHeading') || 'Existing Keyboard Evidence Already Applied',
     },
     targeted_check: {
@@ -116,7 +116,7 @@ export function PlacementPage({ onStartPlacement }) {
     },
     in_progress: {
       badge: t('placement.statusInProgress') || 'Placement In Progress',
-      badgeClass: 'bg-action-soft text-action-primary',
+      badgeClass: 'bg-learning-soft text-learning-strong',
       heading: t('placement.inProgressHeading') || 'Resume Your Diagnostic Placement',
     },
   };
