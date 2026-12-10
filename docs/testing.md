@@ -2,6 +2,16 @@
 
 **Status: target acceptance plan plus dated implementation evidence; unrecorded checks remain unverified.** Use [setup](../README.md#quick-start) for verified commands when available and SRS sections 8–10 and 15 for acceptance rules.
 
+## FE-30 typing viewport, accessibility and stability verification — 10 December 2026
+
+Completed typing viewport guard (`MIN_TYPING_WIDTH_PX = 1024`), mode-aware pause/timing preservation, persistent non-colour mismatch summary, and keyboard-accessible focus return (`SYS-11–14`, `SYS-53–55`, SRS 2.2 & 8.3).
+
+| Check | Evidence / result |
+| --- | --- |
+| Unit tests | `client/tests/unit/typing-viewport.test.js` (3 passed; full `npm test` 129/129 passed): verifies 1024px desktop threshold, touch-primary initiation blocking, learning vs assessment (`placement`, `timed`, `certified`) no-pause rules, and English/Arabic dictionary key parity |
+| Browser checks | `client/tests/e2e/typing.spec.js`: exercises non-colour mismatch summary, Backspace correction, Reduced pressure, Large text, Dark theme, Arabic RTL shell with preserved English/LTR passage and QWERTY keyboard guide, keyboard focus-return control, and mid-session resize below 1024px with preserved buffer and automatic practice pause/resume |
+| Static/build checks | Root `npm run lint` (0 errors, 0 warnings) and `npm run build` passed (existing >500 kB Vite chunk-size warning remains) |
+
 ## FE-33 supporting/admin acceptance — 27 November 2026
 
 FE-33 is an acceptance and verification task. It confirms supporting flows against their live or explicitly labelled fixture boundaries and records unfinished backend routes separately.
