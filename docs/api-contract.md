@@ -340,9 +340,9 @@ Illustrative result shape, independent of the short assignment and event fragmen
 
 An identical accepted retry returns the same saved result without side effects; differing resubmission returns a conflict. Agree concrete key-breakdown, reward-event IDs, next-activity payload and certificate DTOs before integration. Clients must deduplicate already-presented reward events.
 
-## Course expansion — student API implemented; feature boundary remains partial
+## Course expansion — student catalog, admin authoring, atomic session progress & reviewed import implemented (BE-11 / BE-12 / BE-14 / BE-15)
 
-The course behavior in [SRS section 9.6](srs.md#course-proposal) / [decision 0008](decisions.md#0008) is approved. On 26 November 2026, runtime implementation was explicitly authorized for the student catalog and enrollment slice. That authorization does not settle course objectives/checkpoints, lesson completion, placement freshness, re-enrollment across versions, or initial course content. Admin authoring and course-linked session submissions remain unimplemented.
+The course behavior in [SRS section 9.6](srs.md#course-proposal) / [decision 0008](decisions.md#0008) is implemented across student catalog/enrollments (BE-11), admin authoring/publication (BE-12), atomic course-linked session progression (BE-14), and validated starter course import (BE-15). Exact cross-version progress migration mapping remains deferred unless explicitly approved.
 
 Implemented student course routes:
 
@@ -350,31 +350,26 @@ Implemented student course routes:
 | --- | --- | --- |
 | `GET /courses?search=&level=&topic=&status=` | Public | Searches published versions; `status=archived` can inspect archived snapshots; drafts are never returned |
 | `GET /courses/:courseId` | Public | Returns a published detail or an archived snapshot; no learner data is included |
-| `POST /courses/:courseId/enrollments` | Student + CSRF | Captures the current published version; duplicate requests for the same user/version return the existing enrollment |
-| `GET /users/me/enrollments` (`GET /courses/my-courses` compatibility alias) | Student | Lists only the signed-in student's enrollments and derives zero/partial progress from saved lesson IDs |
-| `GET /enrollments/:enrollmentId/path` | Student | Returns the owned enrollment and its captured course snapshot; cross-user IDs return 404 |
+| `POST /courses/:courseId/enrollments` | Student + CSRF | Captures the current published version; duplicate requests for the same user/version return the existing enrollment; archived-only returns `409 COURSE_UNAVAILABLE` |
+| `GET /users/me/enrollments` (`GET /courses/my-courses` compatibility alias) | Student | Lists only the signed-in student's enrollments and derives progress from saved lesson IDs |
+| `GET /enrollments/:enrollmentId/path` | Student | Returns the owned enrollment and its captured course snapshot; cross-user IDs return `404` |
 
-The enrollment uniqueness rule currently applies per user and course version. This is an implementation choice for retry safety, not a team-approved policy for simultaneous old/new-version enrollment. Course progress remains empty until the session integration and reviewed completion rules exist. No course content is inserted by the migration, so a fresh database correctly returns an empty catalog until reviewed content is authored and published.
+Implemented course-linked session and admin authoring routes:
 
-| Proposed boundary | Intent |
-| --- | --- |
-| Existing `POST /sessions` | Optional enrollment/lesson context for a course activity; placement/review use the same lifecycle |
-| Existing submit/result routes | Return saved course-progress effects alongside official result/rewards; identical retries remain safe |
-| `/admin/courses/*` | Protected draft authoring, validation/preview, publish and archive; exact methods/actions TBD |
+| Route | Access | Runtime behavior |
+| --- | --- | --- |
+| `POST /sessions` (`/sessions/start`) | Student + CSRF | Accepts optional paired `{ enrollmentId, lessonId }` on `lesson`, `practice`, and `review` modes; enforces ownership (`404`), same-version prerequisites (`409 PREREQUISITES_UNMET`), and strict lesson alphabet isolation; preserves standalone sessions and active assignments |
+| `POST /sessions/:id/submit` | Owner + CSRF | Atomically updates shared key evidence, XP, and owned `CourseEnrollment` progress under the per-user `FOR UPDATE` lock; attaches strict `courseEffect` (`courseSessionEffectSchema`) to `sessionResultSchema` with `certificate: null`; identical retries return the immutable saved result with zero duplicate XP |
+| `GET /admin/courses`, `GET /admin/courses/:courseId` | Admin | Lists and inspects draft, published, and archived course versions |
+| `POST /admin/courses`, `PUT /admin/courses/:courseId` | Admin + CSRF | Creates drafts (`201`) and saves draft edits with optimistic `expectedRevision` checks (`409 STALE_EDIT_CONFLICT`; published/archived return `400 IMMUTABLE_VERSION`) |
+| `POST /admin/courses/:courseId/validate`, `/preview`, `/publish`, `/successor`, `/archive` | Admin + CSRF | Runs pure DAG/fallback validation (`422 VALIDATION_FAILED` on publish errors), zero-write novice/experienced previews, retry-safe immutable publication, successor draft branching (`201`), and archival |
 
-Candidate session-start fragment, **not a complete agreed payload**: `{ "mode": "lesson", "enrollmentId": "example-enrollment", "lessonId": "example-lesson" }`. The server resolves ownership, course version, eligibility, activity rules and settings. Clients cannot submit mastery/completion claims or override constraints. Preserve existing standalone session requests; agree nullability and backward compatibility before changes. Public catalog DTOs must not expose private learner data or draft content. Pagination, enrollment uniqueness, draft edit conflicts, publication retries, archival responses, eligibility errors, progress/exemption DTOs and targeted-placement request shapes remain to agree. Admin writes retain role/CSRF/audit protections.
+Reviewed starter courses (`foundations-touch-typing` and `fluency-and-cadence`) live in `server/prisma/content/courses/`, are validated by `npm run content:validate`, and are imported non-destructively by `importReviewedCourses` / `npm run db:seed`. Verification evidence is covered by `server/tests/unit/course-publication.test.js`, `server/tests/unit/course-session.test.js`, `server/tests/unit/course-import.test.js`, and PostgreSQL integration suites `server/tests/integration/course-enrollment.test.js`, `course-publication.test.js`, `course-session.test.js`, and `course-acceptance.test.js`.
 
-## Remaining draft course boundaries
+## Remaining deferred course policy items
 
-The student catalog/enrollment rows above are implemented from the shared runtime schemas. These behaviors are still proposals and are not implied by the student API slice:
-
-| Proposed boundary | Intent |
-| --- | --- |
-| Existing `POST /sessions` | Optional enrollment/lesson context for a course activity; placement/review use the same lifecycle |
-| Existing submit/result routes | Return saved course-progress effects alongside official result/rewards; identical retries remain safe |
-| `/admin/courses/*` | Protected draft authoring, validation/preview, publish and archive; exact methods/actions TBD |
-
-The same-version duplicate-enrollment rule is implemented for request retry safety, but active enrollments across successive versions remain a team decision. The enrollment uniqueness index should be reviewed by Dev 4 before treating that policy as final.
+- Exact automatic migration of learner progress from an older enrolled version (`v1.0.0`) onto a newly published successor version (`v2.0.0`) remains deferred; learners keep their originally captured `courseVersionId` snapshot.
+- Simultaneous enrollment across multiple published versions of the same course remains a team product decision; current retry safety uses `(userId, courseVersionId)`.
 
 ## Phase agreement record
 

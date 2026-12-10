@@ -75,10 +75,10 @@ test('BE-14 course session start/submit updates progress atomically and preserve
 
     try {
       const enrollRes = await agent
-        .post(`/api/v1/courses/${courseFixture.course.id}/enroll`)
+        .post(`/api/v1/courses/${courseFixture.course.id}/enrollments`)
         .set('X-CSRF-Token', csrfToken)
-        .send({})
-        .expect(200);
+        .send({ courseId: courseFixture.course.id })
+        .expect(201);
       const enrollmentId = enrollRes.body.enrollment.id;
 
       // Another student cannot start a session against someone else's enrollment.
@@ -173,7 +173,7 @@ test('BE-14 course session start/submit updates progress atomically and preserve
 
       // 5. Owned course path reflects lesson 1 completed and unlocks lesson 2.
       const pathRes = await agent
-        .get(`/api/v1/courses/enrollments/${enrollmentId}/path`)
+        .get(`/api/v1/enrollments/${enrollmentId}/path`)
         .expect(200);
       ownedEnrollmentPathResponseSchema.parse(pathRes.body);
       assert.equal(pathRes.body.enrollment.completedLessonsCount, 1);
@@ -231,15 +231,15 @@ test('BE-14 concurrent two-course submissions, active assignment isolation, and 
 
     try {
       const enrollA = await agent
-        .post(`/api/v1/courses/${courseA.course.id}/enroll`)
+        .post(`/api/v1/courses/${courseA.course.id}/enrollments`)
         .set('X-CSRF-Token', csrfToken)
-        .send({})
-        .expect(200);
+        .send({ courseId: courseA.course.id })
+        .expect(201);
       const enrollB = await agent
-        .post(`/api/v1/courses/${courseB.course.id}/enroll`)
+        .post(`/api/v1/courses/${courseB.course.id}/enrollments`)
         .set('X-CSRF-Token', csrfToken)
-        .send({})
-        .expect(200);
+        .send({ courseId: courseB.course.id })
+        .expect(201);
       const enrollmentAId = enrollA.body.enrollment.id;
       const enrollmentBId = enrollB.body.enrollment.id;
 
