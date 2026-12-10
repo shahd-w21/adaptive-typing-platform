@@ -400,7 +400,11 @@
     "submitting": "Scoring and saving your result...",
     "saveRetry": "We couldn't confirm your result yet. Retry saving.",
     "deviceGuidanceTitle": "Desktop QWERTY Keyboard Required",
-    "deviceGuidanceDesc": "TypeFlow teaches English touch typing on physical desktop QWERTY keyboards. Please continue on a desktop screen with a keyboard."
+    "deviceGuidanceDesc": "TypeFlow teaches English touch typing on physical desktop QWERTY keyboards. Please continue on a desktop screen with a keyboard.",
+    "mismatchSummary": "Character {position}: typed {entered} instead of {expected}.",
+    "focusLostPractice": "Typing surface unfocused. Return focus to continue.",
+    "focusLostAssessment": "Typing surface unfocused. Assessment timer continues running.",
+    "returnToTyping": "Return to typing"
   },
   "results": {
     "officialResult": "Official Result",
