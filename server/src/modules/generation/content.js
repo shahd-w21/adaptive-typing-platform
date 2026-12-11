@@ -507,6 +507,48 @@ export async function getValidatedContent({ directory = contentDirectory, refres
   return result;
 }
 
+/**
+ * Validates an in-memory content bundle using the same `validateContentBundle`
+ * pipeline as the filesystem importer and builds a canonical cached snapshot.
+ *
+ * @param {object} bundle Candidate content bundle.
+ * @returns {object} Validated content snapshot ready for activation/caching.
+ * @throws {ContentValidationError} When any schema, graph, blocked-word, or fallback check fails.
+ */
+export function buildValidatedContentSnapshot(bundle) {
+  const validation = validateContentBundle(bundle);
+  if (!validation.ok) {
+    throw new ContentValidationError(validation.errors, validation.warnings);
+  }
+
+  return {
+    version: bundle.version,
+    schemaVersion: CONTENT_SCHEMA_VERSION,
+    validationVersion: CONTENT_VALIDATION_VERSION,
+    bundle,
+    keyGroups: bundle.keyGroups,
+    themes: bundle.themes,
+    wordLists: bundle.wordLists,
+    blockedWords: bundle.blockedWords,
+    groups: validation.groups,
+    warnings: validation.warnings,
+  };
+}
+
+/**
+ * Replaces the in-process validated content cache entry for a directory after
+ * an admin content activation passes all shared validation checks.
+ *
+ * @param {object} snapshot Snapshot returned by `buildValidatedContentSnapshot`.
+ * @param {string} [directory=contentDirectory] Target content directory key.
+ * @returns {object} The stored snapshot.
+ */
+export function setCachedValidatedContent(snapshot, directory = contentDirectory) {
+  const cacheKey = path.resolve(directory);
+  contentCache.set(cacheKey, snapshot);
+  return snapshot;
+}
+
 /** Clears the in-process content cache; used by tests and explicit reloads. */
 export function clearContentCache() {
   contentCache.clear();
