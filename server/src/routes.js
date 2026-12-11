@@ -4,6 +4,7 @@ import { userRoutes } from './modules/users/routes.js';
 import { sessionRoutes } from './modules/sessions/routes.js';
 import { createAuthMiddleware, requireRole } from './middleware/auth.js';
 import { createPathService } from './modules/path/service.js';
+import { getGamificationSummary } from './modules/gamification/service.js';
 import { certificateRoutes } from './modules/certificates/routes.js';
 import { courseRoutes } from './modules/courses/routes.js';
 import { adminCourseRoutes } from './modules/courses/adminRoutes.js';
@@ -31,10 +32,12 @@ export function createRoutes(deps) {
   const path = createPathService(deps);
   for (const endpoint of ['/path', '/path/keyboard', '/dashboard', '/progress', '/gamification']) {
     router.get(endpoint, authenticate, requireRole('STUDENT'), async (req, res) => {
+      if (endpoint === '/gamification') {
+        return res.json(await getGamificationSummary(deps.database, req.user.id, deps.now?.()));
+      }
       const data = await path(req.user);
       if (endpoint === '/progress') return res.json({ sessions: data.sessions, keys: data.keys });
       if (endpoint === '/path' || endpoint === '/path/keyboard') return res.json({ groups: data.groups, keys: data.keys, recommendation: data.recommendation });
-      if (endpoint === '/gamification') return res.json({ xp: data.user.xp, level: data.user.level, streak: data.streak, dailyGoal: data.dailyGoal });
       res.json({ user: data.user, streak: data.streak, dailyGoal: data.dailyGoal, recommendation: data.recommendation, recentSessions: data.recentSessions });
     });
   }

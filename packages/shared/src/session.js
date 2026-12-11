@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { sessionModeSchema, sessionSourceSchema, sessionStatusSchema } from './enums.js';
+import { rewardNotificationEventSchema } from './gamification.js';
 import { modePolicyFor, sessionRulesSchema } from './modeRules.js';
 
 export { eventSchema, submissionSchema } from './keystroke.js';
@@ -118,15 +119,7 @@ export const sessionResultSchema = z
     mode: sessionModeSchema.optional(),
     metrics: officialMetricsSchema,
     passed: z.boolean(),
-    rewards: z.array(
-      z
-        .object({
-          id: z.string(),
-          type: z.literal('xp'),
-          amount: z.number().int().nonnegative(),
-        })
-        .strict(),
-    ),
+    rewards: z.array(rewardNotificationEventSchema),
     xpEarned: z.number().int().nonnegative(),
     xp: z.number().int().nonnegative(),
     level: z.number().int().positive(),

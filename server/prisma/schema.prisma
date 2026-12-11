@@ -41,6 +41,7 @@ model User {
   typingSessions   TypingSession[]
   activities       DailyActivity[]
   badges           UserBadge[]
+  xpEvents         XpEvent[]
   certificates     Certificate[]
   forumThreads     ForumThread[]
   forumPosts       ForumPost[]
@@ -329,4 +330,41 @@ model GenerationAttempt {
   @@index([cacheKey, createdAt])
   @@index([userId, createdAt])
   @@index([outcome, createdAt])
+}
+
+// Durable coordination, lease claims, and checkpoints for maintenance and pre-generation jobs.
+model JobRun {
+  jobName             String    @id
+  status              String    @default("idle")
+  claimOwner          String?
+  claimExpiresAt      DateTime?
+  lastStartedAt       DateTime?
+  lastCompletedAt     DateTime?
+  nextRunAt           DateTime  @default(now())
+  checkpoint          Json?
+  consecutiveFailures Int       @default(0)
+  lastErrorSummary    String?
+  updatedAt           DateTime  @updatedAt
+
+  @@index([status, nextRunAt])
+  @@index([claimExpiresAt])
+}
+
+// Versioned reward ledger ensuring lossless, deduplicated XP, streak, goal, and badge events.
+model XpEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String?  @db.Uuid
+  eventKey  String
+  type      String
+  amount    Int      @default(0)
+  localDate String
+  timezone  String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, eventKey])
+  @@index([userId, createdAt])
+  @@index([sessionId])
 }
