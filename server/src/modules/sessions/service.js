@@ -17,6 +17,7 @@ import { createGenerationService } from '../generation/service.js';
 import { validateExerciseText } from '../generation/validator.js';
 import { scoreSession, SCORING_VERSION } from '../scoring/scoreSession.js';
 import { applySessionRewards } from '../gamification/service.js';
+import { getActiveSettings } from '../settings/service.js';
 import { resolveLessonAlphabet } from '../courses/progress.js';
 import { createCourseRepository } from '../courses/repository.js';
 import { evaluateCourseSessionEffect } from '../courses/service.js';
@@ -131,7 +132,7 @@ export function createSessionService({
      * @throws {HttpError} When policy, content, placement or review state blocks start.
      */
     async start(user, input = { mode: 'practice' }) {
-      const settings = await database.settingVersion.findUnique({ where: { id: 'teammate-migration-v1' } });
+      const settings = await getActiveSettings(database);
       const parsed = policySchema.safeParse(settings?.values);
       if (!parsed.success) throw new HttpError(503, 'CONTENT_NOT_READY', 'Run the development seed or review the practice policy');
       const contentBundle = await resolveContent(content);

@@ -54,3 +54,13 @@ export const learningSettingsSchema = z.object({
 export const activateLearningSettingsSchema = learningSettingsSchema.extend({
   expectedCurrentVersion: z.string().regex(/^v\d+\.\d+\.\d+$/),
 }).strict();
+
+/**
+ * Request envelope for admin content bundle activation (BE-21).
+ * The inner `bundle` is validated with the shared `contentBundleSchema` and
+ * `validateContentBundle` pipeline used by the content importer.
+ */
+export const adminContentActivationEnvelopeSchema = z.object({
+  expectedCurrentVersion: z.string().trim().min(1).max(100).optional(),
+  bundle: z.record(z.string(), z.unknown()),
+}).strict();

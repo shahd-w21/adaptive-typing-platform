@@ -3,11 +3,345 @@ import { HttpError } from '../../middleware/validate.js';
 import { transaction } from '../../db/transaction.js';
 import { publicUser } from './dto.js';
 import { generateToken, hashToken } from '../auth/tokens.js';
+import { recordAdminAudit } from '../admin/audit.js';
+
+/** PostgreSQL advisory lock key serializing last-active-admin mutations. */
+export const LAST_ADMIN_LOCK_ID = 721605;
+
+/** Strip undefined values so partial profile/preference merges never overwrite omitted fields. */
+function omitUndefined(record = {}) {
+  return Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined),
+  );
+}
+
+/**
+ * Formats a persisted User row into the public admin-list DTO without exposing
+ * credentials, tokens, or private learner logs.
+ *
+ * @param {object} user Persisted user row.
+ * @param {number} activeAdminCount Total active admin accounts in the database.
+ * @returns {object} Admin user summary matching `adminUserSchema`.
+ */
+export function toAdminUserDto(user, activeAdminCount) {
+  const isAdmin = user.role === 'ADMIN';
+  return {
+    id: user.id,
+    name: user.name?.trim() ? user.name.trim() : user.email,
+    email: user.email,
+    role: isAdmin ? 'admin' : 'student',
+    isActive: Boolean(user.isActive),
+    isLastActiveAdmin: isAdmin && Boolean(user.isActive) && activeAdminCount === 1,
+  };
+}
+
+/**
+ * Anonymizes shared discussion threads and removes authored forum posts before
+ * deleting a user record, preserving replies from other contributors.
+ *
+ * @param {object} tx Prisma transaction client.
+ * @param {string} userId User UUID being deleted.
+ */
+async function cleanupForumContributions(tx, userId) {
+  if (typeof tx.forumThread?.findMany === 'function') {
+    const authoredThreads = await tx.forumThread.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        posts: {
+          select: { userId: true },
+        },
+      },
+    });
+
+    for (const thread of authoredThreads) {
+      const hasOtherAuthors = thread.posts.some((post) => post.userId !== userId);
+
+      if (hasOtherAuthors) {
+        // Keep the discussion structure for replies, but remove its author and title.
+        await tx.forumThread.update({
+          where: { id: thread.id },
+          data: { userId: null, title: null },
+        });
+      } else {
+        // A thread with no other contributors has no structure to preserve.
+        await tx.forumThread.delete({ where: { id: thread.id } });
+      }
+    }
+  }
+
+  if (typeof tx.forumPost?.deleteMany === 'function') {
+    await tx.forumPost.deleteMany({ where: { userId } });
+  }
+}
 
 export function createUserService({ database, config, sendMail, now = () => new Date() }) {
   return {
-    async update(userId, { preferences, ...fields }) {
-      return publicUser(await database.user.update({ where: { id: userId }, data: { ...fields, ...preferences } }));
+    /**
+     * Merges a partial profile/preferences update without overwriting omitted fields.
+     * Rejects empty updates defensively if called outside route schema parsing.
+     */
+    async update(userId, { preferences, ...fields } = {}) {
+      const data = {
+        ...omitUndefined(fields),
+        ...omitUndefined(preferences),
+      };
+      if (Object.keys(data).length === 0) {
+        throw new HttpError(400, 'INVALID_REQUEST', 'At least one profile field is required');
+      }
+      return publicUser(await database.user.update({ where: { id: userId }, data }));
+    },
+
+    /**
+     * Provisions a new verified active Admin account.
+     * Requires an active Admin actor and writes an AdminAuditLog record without secrets.
+     */
+    async createAdmin(actorAdmin, { email, password, name = null }) {
+      if (actorAdmin?.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Admin role required');
+      }
+      const passwordHash = await bcrypt.hash(password, 10);
+      const instant = now();
+
+      return transaction(database, async (tx) => {
+        let created;
+        try {
+          created = await tx.user.create({
+            data: {
+              email,
+              passwordHash,
+              name,
+              role: 'ADMIN',
+              isActive: true,
+              emailVerifiedAt: instant,
+            },
+          });
+        } catch (error) {
+          if (error.code === 'P2002') {
+            throw new HttpError(409, 'EMAIL_REGISTERED', 'Email already registered');
+          }
+          throw error;
+        }
+
+        await recordAdminAudit(tx, {
+          adminId: actorAdmin.id,
+          action: 'ADMIN_CREATED',
+          targetType: 'User',
+          targetId: created.id,
+          details: { role: 'ADMIN' },
+          createdAt: instant,
+        });
+
+        return publicUser(created);
+      });
+    },
+
+    /**
+     * Lists users for protected admin management with search and pagination.
+     * Excludes passwords, session tokens, and private keystroke logs.
+     *
+     * @param {object} actorAdmin Authenticated admin user.
+     * @param {{ search?: string, page?: number, pageSize?: number }} [filters]
+     * @returns {Promise<{ items: object[], page: number, pageSize: number, totalItems: number, totalPages: number }>}
+     */
+    async listForAdmin(actorAdmin, { search = '', page = 1, pageSize = 20 } = {}) {
+      if (actorAdmin?.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Admin role required');
+      }
+
+      const trimmedSearch = String(search).trim();
+      const where = trimmedSearch
+        ? {
+            OR: [
+              { email: { contains: trimmedSearch, mode: 'insensitive' } },
+              { name: { contains: trimmedSearch, mode: 'insensitive' } },
+            ],
+          }
+        : {};
+
+      const [totalItems, activeAdminCount] = await Promise.all([
+        database.user.count({ where }),
+        database.user.count({ where: { role: 'ADMIN', isActive: true } }),
+      ]);
+
+      const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+      const safePage = Math.min(Math.max(1, page), totalPages);
+      const rows = await database.user.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (safePage - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+        },
+      });
+
+      return {
+        items: rows.map((row) => toAdminUserDto(row, activeAdminCount)),
+        page: safePage,
+        pageSize,
+        totalItems,
+        totalPages,
+      };
+    },
+
+    /**
+     * Revokes all active auth sessions for a target user and records an audit event.
+     *
+     * @param {object} actorAdmin Authenticated admin user.
+     * @param {string} targetUserId Target user UUID.
+     * @returns {Promise<{ id: string, revokedSessions: number }>}
+     */
+    async revokeUserSessions(actorAdmin, targetUserId) {
+      if (actorAdmin?.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Admin role required');
+      }
+      const instant = now();
+
+      return transaction(database, async (tx) => {
+        const target = await tx.user.findUnique({ where: { id: targetUserId } });
+        if (!target) {
+          throw new HttpError(404, 'NOT_FOUND', 'Account not found');
+        }
+
+        const result = await tx.authSession.updateMany({
+          where: { userId: target.id, revokedAt: null },
+          data: { revokedAt: instant },
+        });
+        const revokedSessions = result?.count ?? 0;
+
+        await recordAdminAudit(tx, {
+          adminId: actorAdmin.id,
+          action: 'USER_SESSIONS_REVOKED',
+          targetType: 'User',
+          targetId: target.id,
+          details: { revokedSessions },
+          createdAt: instant,
+        });
+
+        return { id: target.id, revokedSessions };
+      });
+    },
+
+    /**
+     * Deletes a user account via protected admin workflow.
+     * Serializes against concurrent admin mutations via LAST_ADMIN_LOCK_ID so the
+     * last active Admin cannot be deleted, anonymizes shared forum threads, and
+     * records a minimal AdminAuditLog entry.
+     *
+     * @param {object} actorAdmin Authenticated admin user.
+     * @param {string} targetUserId Target user UUID.
+     * @returns {Promise<{ id: string, deleted: true }>}
+     */
+    async deleteUserByAdmin(actorAdmin, targetUserId) {
+      if (actorAdmin?.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Admin role required');
+      }
+      const instant = now();
+
+      return transaction(database, async (tx) => {
+        if (typeof tx.$executeRaw === 'function') {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LAST_ADMIN_LOCK_ID})`;
+        }
+
+        const target = await tx.user.findUnique({ where: { id: targetUserId } });
+        if (!target) {
+          throw new HttpError(404, 'NOT_FOUND', 'Account not found');
+        }
+
+        if (target.role === 'ADMIN' && target.isActive) {
+          const otherActiveAdmins = await tx.user.count({
+            where: { role: 'ADMIN', isActive: true, id: { not: target.id } },
+          });
+          if (otherActiveAdmins === 0) {
+            throw new HttpError(
+              409,
+              'LAST_ADMIN',
+              'Create another active admin before deleting this account',
+            );
+          }
+        }
+
+        await tx.authSession.updateMany({
+          where: { userId: target.id, revokedAt: null },
+          data: { revokedAt: instant },
+        });
+
+        await cleanupForumContributions(tx, target.id);
+        await tx.user.delete({ where: { id: target.id } });
+
+        await recordAdminAudit(tx, {
+          adminId: actorAdmin.id,
+          action: 'USER_DELETED',
+          targetType: 'User',
+          targetId: target.id,
+          details: { deletedRole: target.role },
+          createdAt: instant,
+        });
+
+        return { id: target.id, deleted: true };
+      });
+    },
+
+    /**
+     * Deactivates a user account and revokes all active auth sessions atomically.
+     * Serializes against concurrent admin deletions/deactivations via LAST_ADMIN_LOCK_ID
+     * so the last active Admin can never be deactivated.
+     */
+    async deactivateUser(actorAdmin, targetUserId) {
+      if (actorAdmin?.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Admin role required');
+      }
+      const instant = now();
+
+      return transaction(database, async (tx) => {
+        if (typeof tx.$executeRaw === 'function') {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LAST_ADMIN_LOCK_ID})`;
+        }
+
+        const target = await tx.user.findUnique({ where: { id: targetUserId } });
+        if (!target) {
+          throw new HttpError(404, 'NOT_FOUND', 'Account not found');
+        }
+
+        if (target.role === 'ADMIN' && target.isActive) {
+          const otherActiveAdmins = await tx.user.count({
+            where: { role: 'ADMIN', isActive: true, id: { not: target.id } },
+          });
+          if (otherActiveAdmins === 0) {
+            throw new HttpError(
+              409,
+              'LAST_ADMIN',
+              'Create another active admin before deactivating this account',
+            );
+          }
+        }
+
+        const updated = await tx.user.update({
+          where: { id: target.id },
+          data: { isActive: false },
+        });
+
+        await tx.authSession.updateMany({
+          where: { userId: target.id, revokedAt: null },
+          data: { revokedAt: instant },
+        });
+
+        await recordAdminAudit(tx, {
+          adminId: actorAdmin.id,
+          action: 'USER_DEACTIVATED',
+          targetType: 'User',
+          targetId: target.id,
+          details: { previousRole: target.role },
+          createdAt: instant,
+        });
+
+        return publicUser(updated);
+      });
     },
     async changePassword(user, input) {
       if (!await bcrypt.compare(input.currentPassword, user.passwordHash)) throw new HttpError(400, 'INVALID_PASSWORD', 'Current password is incorrect');
@@ -59,33 +393,7 @@ export function createUserService({ database, config, sendMail, now = () => new 
           throw new HttpError(400, 'LAST_ADMIN', 'Create another active admin before deleting this account');
         }
 
-        const authoredThreads = await tx.forumThread.findMany({
-          where: { userId: user.id },
-          select: {
-            id: true,
-            posts: {
-              select: { userId: true },
-            },
-          },
-        });
-
-        for (const thread of authoredThreads) {
-          const hasOtherAuthors = thread.posts.some(post => post.userId !== user.id);
-
-          if (hasOtherAuthors) {
-            // Keep the discussion structure for replies, but remove its author and title.
-            await tx.forumThread.update({
-              where: { id: thread.id },
-              data: { userId: null, title: null },
-            });
-          } else {
-            // A thread with no other contributors has no structure to preserve.
-            await tx.forumThread.delete({ where: { id: thread.id } });
-          }
-        }
-
-        // Authored posts contain user text and have no nested reply structure of their own.
-        await tx.forumPost.deleteMany({ where: { userId: user.id } });
+        await cleanupForumContributions(tx, user.id);
         await tx.user.delete({ where: { id: user.id } });
       });
       return { message: 'Account and personal data deleted' };

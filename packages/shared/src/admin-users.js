@@ -1,6 +1,7 @@
-// Draft public/admin user DTO schemas for FE-18.
+// Draft public/admin user DTO schemas for FE-18 and BE-21.
 // These shapes exclude credentials, private keystroke data and session secrets.
 import { z } from 'zod';
+import { passwordSchema } from './auth.js';
 
 export const adminUserRoleSchema = z.enum(['admin', 'student']);
 
@@ -30,4 +31,24 @@ export const adminUserListSchema = z.object({
 export const createAdminSchema = z.object({
   name: z.string().trim().min(1).max(100),
   email: z.string().trim().email().max(254),
+}).strict();
+
+/**
+ * Server-side admin provisioning payload requiring an explicit strong password.
+ * Keeps `createAdminSchema` unchanged for existing FE-18 form/fixture tests.
+ */
+export const createAdminRequestSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: passwordSchema,
+}).strict();
+
+export const adminDeleteUserResponseSchema = z.object({
+  id: z.string().uuid(),
+  deleted: z.literal(true),
+}).strict();
+
+export const adminRevokeSessionsResponseSchema = z.object({
+  id: z.string().uuid(),
+  revokedSessions: z.number().int().min(0),
 }).strict();
