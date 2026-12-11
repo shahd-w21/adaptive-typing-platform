@@ -21,6 +21,7 @@ const password = z
   .regex(/[A-Za-z]/)
   .regex(/[0-9]/)
   .refine((value) => new TextEncoder().encode(value).length <= 72);
+export const passwordSchema = password;
 // Registration/reset confirmations are optional API fields, but must match
 // when supplied. Plain z.object strips unknown fields, including a client role.
 export const registerSchema = z

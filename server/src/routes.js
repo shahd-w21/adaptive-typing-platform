@@ -7,6 +7,7 @@ import { createPathService } from './modules/path/service.js';
 import { certificateRoutes } from './modules/certificates/routes.js';
 import { courseRoutes } from './modules/courses/routes.js';
 import { adminCourseRoutes } from './modules/courses/adminRoutes.js';
+import { adminRoutes } from './modules/admin/routes.js';
 import { createCourseService } from './modules/courses/service.js';
 import { idSchema } from '@typeflow/shared';
 import { parse } from './middleware/validate.js';
@@ -37,7 +38,7 @@ export function createRoutes(deps) {
       res.json({ user: data.user, streak: data.streak, dailyGoal: data.dailyGoal, recommendation: data.recommendation, recentSessions: data.recentSessions });
     });
   }
-  router.get('/admin/ping', authenticate, requireRole('ADMIN'), (_req, res) => res.json({ message: 'Welcome, admin' }));
   router.use('/admin/courses', adminCourseRoutes(deps));
+  router.use('/admin', adminRoutes(deps));
   return router;
 }
