@@ -154,7 +154,7 @@ for (const locale of ['en', 'ar']) {
         .locator('section[aria-labelledby="recommendation-title"]')
         .evaluate((section) => getComputedStyle(section).backgroundColor);
       expect(recommendationBackground).toBe(
-        theme === 'light' ? 'rgb(251, 250, 248)' : 'rgb(18, 21, 27)',
+        theme === 'light' ? 'rgb(36, 46, 62)' : 'rgb(10, 12, 15)',
       );
       await expect(page.locator('html')).toHaveAttribute(
         'dir',
