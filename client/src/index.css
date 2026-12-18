@@ -575,8 +575,8 @@ textarea {
 .landing-page {
   position: relative;
   overflow-x: clip;
-  color: var(--tf-color-text-primary);
-  background: var(--tf-color-bg-page);
+  color: var(--tf-color-text-inverse);
+  background: var(--tf-color-bg-inverse);
 }
 
 .landing-page::before {
@@ -587,8 +587,8 @@ textarea {
   height: 520px;
   transform: translateX(-50%);
   background:
-    radial-gradient(ellipse 55% 60% at 32% 40%, color-mix(in srgb, var(--tf-color-learning-accent) 12%, transparent), transparent 70%),
-    radial-gradient(ellipse 45% 55% at 72% 45%, color-mix(in srgb, var(--tf-color-illustration-tangerine) 11%, transparent), transparent 70%);
+    radial-gradient(ellipse 55% 60% at 32% 40%, color-mix(in srgb, var(--tf-color-learning-accent) 20%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 55% at 72% 45%, color-mix(in srgb, var(--tf-color-illustration-tangerine) 14%, transparent), transparent 70%);
   pointer-events: none;
   content: "";
 }
@@ -619,7 +619,7 @@ textarea {
 .landing-hero h1 {
   max-width: 1080px;
   margin-inline: auto;
-  color: var(--tf-color-text-primary);
+  color: var(--tf-color-text-inverse);
   font-family: var(--tf-font-editorial);
   font-size: clamp(3.25rem, 6.8vw, 6rem);
   font-weight: 400;
@@ -657,7 +657,7 @@ textarea {
 }
 
 .landing-hero .landing-lead {
-  color: var(--tf-color-text-secondary);
+  color: color-mix(in srgb, var(--tf-color-text-inverse) 82%, transparent);
   animation: tf-fade-up 540ms var(--motion-ease-out) 60ms both;
 }
 
@@ -758,6 +758,10 @@ textarea {
   cursor: pointer;
 }
 
+.landing-hero .landing-text-link {
+  color: var(--tf-color-text-inverse);
+}
+
 .landing-device-note {
   display: flex;
   align-items: center;
@@ -765,10 +769,10 @@ textarea {
   max-width: 52ch;
   margin-block-start: 24px;
   padding: 8px 16px;
-  border: 1px solid var(--tf-color-border-subtle);
+  border: 1px solid color-mix(in srgb, var(--tf-color-text-inverse) 22%, transparent);
   border-radius: 999px;
-  background: var(--tf-color-bg-surface);
-  color: var(--tf-color-text-secondary);
+  background: color-mix(in srgb, var(--tf-color-text-inverse) 8%, transparent);
+  color: color-mix(in srgb, var(--tf-color-text-inverse) 86%, transparent);
   font-size: 13px;
   line-height: 1.5;
   justify-content: center;
@@ -790,6 +794,7 @@ textarea {
   border: 1px solid var(--tf-color-border-subtle);
   border-radius: 24px;
   background: var(--tf-color-bg-surface);
+  color: var(--tf-color-text-primary);
   box-shadow: var(--tf-shadow-popover);
   animation: tf-fade-up 620ms var(--motion-ease-out) 220ms both;
 }
@@ -944,9 +949,26 @@ textarea {
 .landing-method {
   scroll-margin-top: 160px;
   padding-block: 80px;
-  background: var(--tf-color-bg-surface);
-  color: var(--tf-color-text-primary);
-  border-block: 1px solid var(--tf-color-border-subtle);
+  background: var(--tf-color-bg-inverse);
+  color: var(--tf-color-text-inverse);
+  border-block: 1px solid color-mix(in srgb, var(--tf-color-text-inverse) 12%, transparent);
+}
+
+.landing-method .landing-section-heading h2,
+.landing-method .landing-adaptive-copy h3,
+.landing-method .landing-steps h3 {
+  color: var(--tf-color-text-inverse);
+}
+
+.landing-method .landing-section-heading p,
+.landing-method .landing-adaptive-copy p,
+.landing-method .landing-steps p {
+  color: color-mix(in srgb, var(--tf-color-text-inverse) 80%, transparent);
+}
+
+.landing-method .landing-steps li {
+  border-color: color-mix(in srgb, var(--tf-color-text-inverse) 16%, transparent);
+  background: color-mix(in srgb, var(--tf-color-text-inverse) 6%, transparent);
 }
 
 .landing-adaptive-example {
@@ -964,9 +986,9 @@ textarea {
   margin-block-end: 14px;
   padding: 5px 12px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--tf-color-learning-accent) 22%, transparent);
-  background: var(--tf-color-learning-soft);
-  color: var(--tf-color-learning-strong);
+  border: 1px solid color-mix(in srgb, var(--tf-color-illustration-tangerine) 45%, transparent);
+  background: color-mix(in srgb, var(--tf-color-text-inverse) 10%, transparent);
+  color: var(--tf-color-text-inverse);
   font-size: 12px;
   font-weight: 700;
 }
@@ -974,7 +996,7 @@ textarea {
 .landing-adaptive-copy h3 {
   max-width: 16ch;
   margin-block-end: 14px;
-  color: var(--tf-color-text-primary);
+  color: var(--tf-color-text-inverse);
   font-family: var(--tf-font-editorial);
   font-size: clamp(2rem, 4vw, 3.625rem);
   font-weight: 400;
@@ -983,7 +1005,7 @@ textarea {
 
 .landing-adaptive-copy p {
   max-width: 48ch;
-  color: var(--tf-color-text-secondary);
+  color: color-mix(in srgb, var(--tf-color-text-inverse) 80%, transparent);
   line-height: 1.75;
 }
 
@@ -1095,12 +1117,12 @@ textarea {
 
 .landing-dashboard-preview {
   padding-block: 88px;
-  color: var(--tf-color-text-primary);
-  background: var(--tf-color-bg-subtle);
+  color: var(--tf-color-text-inverse);
+  background: var(--tf-color-bg-inverse);
 }
 
 [data-theme="dark"] .landing-dashboard-preview {
-  background: var(--tf-color-bg-page);
+  background: var(--tf-color-bg-inverse);
 }
 
 .landing-dashboard-heading {
@@ -1108,13 +1130,13 @@ textarea {
 }
 
 .landing-dashboard-heading h2 {
-  color: var(--tf-color-text-primary);
+  color: var(--tf-color-text-inverse);
 }
 
 .landing-dashboard-heading p {
   max-width: 60ch;
   margin-block-start: 10px;
-  color: var(--tf-color-text-secondary);
+  color: color-mix(in srgb, var(--tf-color-text-inverse) 80%, transparent);
 }
 
 .landing-dashboard-frame {
@@ -1875,7 +1897,7 @@ textarea {
 .landing-footer {
   display: block;
   padding-block: 64px 24px;
-  margin-block-start: 64px;
+  margin-block-start: 0;
   background: var(--tf-color-bg-surface);
   color: var(--tf-color-text-primary);
   border-block-start: 1px solid var(--tf-color-border-subtle);
@@ -2101,7 +2123,7 @@ textarea {
   min-width: 0;
   flex-direction: column;
   overflow-y: auto;
-  background: var(--tf-color-bg-surface);
+  background: var(--tf-color-bg-page);
 }
 
 .auth-panel-header {
@@ -2112,6 +2134,8 @@ textarea {
   gap: 12px;
   padding: 12px 88px 12px 32px;
   padding-inline-end: 88px;
+  border-bottom: 1px solid var(--tf-color-border-subtle);
+  background: var(--tf-color-bg-surface);
 }
 
 .auth-dialog-brand {
@@ -2121,9 +2145,40 @@ textarea {
 }
 
 .auth-dialog-body {
-  width: min(496px, 100%);
-  margin: auto;
-  padding: 32px 28px 40px;
+  position: relative;
+  width: min(504px, calc(100% - 32px));
+  margin: 28px auto 40px;
+  padding: 32px 32px 36px;
+  padding-inline-start: 44px;
+  border: 1px solid var(--tf-color-border-subtle);
+  border-radius: 20px;
+  background: var(--tf-color-bg-surface);
+  box-shadow: var(--tf-shadow-card);
+}
+
+.auth-dialog-body::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 20px;
+  width: 1px;
+  background: color-mix(in srgb, var(--tf-color-border-subtle) 85%, transparent);
+  pointer-events: none;
+  content: "";
+}
+
+.tf-notebook-card {
+  position: relative;
+  padding-inline-start: 1.5rem;
+}
+
+.tf-notebook-card::before {
+  position: absolute;
+  inset-block: 16px;
+  inset-inline-start: 12px;
+  width: 1px;
+  background: color-mix(in srgb, var(--tf-color-border-subtle) 90%, transparent);
+  pointer-events: none;
+  content: "";
 }
 
 .auth-introduction h2 {

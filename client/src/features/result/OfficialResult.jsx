@@ -49,11 +49,25 @@ export function OfficialResult({
     return `${formatted}${suffix}`;
   }
 
+  const hasGrossWpm = result?.grossWpm != null;
+
   return (
-    <div className="max-w-210 my-0 mx-auto py-8 px-4">
-      {/* Heading */}
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center gap-2 py-1.5 px-3.5 rounded-full bg-success-soft text-success-text text-[14px] font-bold mb-3">
+    <div className="mx-auto my-0 max-w-4xl px-4 py-8">
+      {/* Heading matching Figma Official Result */}
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-display rtl:font-arabic text-[32px] font-bold leading-[44px] max-md:text-[24px] max-md:leading-[32px]">
+            {t('results.completedTitle')}
+          </h1>
+          <p className="mt-1 text-[16px] font-normal leading-[26px] text-muted">
+            {isGuest
+              ? t('guest.resultDescription')
+              : isOfficial
+                ? t('results.officialDescription')
+                : t('results.developmentSampleDescription')}
+          </p>
+        </div>
+        <div className="inline-flex shrink-0 items-center gap-2 rounded-full bg-success-soft px-3.5 py-1.5 text-[14px] font-bold text-success-text">
           <CheckIcon size={16} />
           <span>
             {isGuest
@@ -63,162 +77,169 @@ export function OfficialResult({
                 : t('results.developmentSampleLabel')}
           </span>
         </div>
-        <h1 className="font-display rtl:font-arabic text-[32px] leading-[44px] font-bold max-md:text-[24px] max-md:leading-[32px]">
-          {t('results.completedTitle')}
-        </h1>
-        <p className="text-[16px] leading-[26px] font-normal text-muted mt-1.5">
-          {isGuest
-            ? t('guest.resultDescription')
-            : isOfficial
-              ? t('results.officialDescription')
-              : t('results.developmentSampleDescription')}
-        </p>
       </div>
 
-      {/* 3 Distinct Metrics Row: WPM, Raw Accuracy, Final Accuracy */}
-      <div className="mb-8 grid grid-cols-1 overflow-hidden rounded-card border border-border-subtle bg-surface shadow-card sm:grid-cols-3">
-        {/* WPM */}
-        <div className="border-b border-t-4 border-b-border-subtle border-t-learning-accent p-5 text-center sm:border-e sm:border-b-0 sm:p-6">
-          <div className="mb-1.5 text-[13px] font-bold uppercase tracking-wider text-muted">
-            {t('typing.wpm')}
-          </div>
-          <div className="font-mono text-[36px] leading-[44px] font-extrabold [font-variant-numeric:tabular-nums] text-learning-strong">
-            {formatMetric(result.netWpm)}
-          </div>
-        </div>
-
-        {/* Raw Accuracy */}
-        <div className="border-b border-t-4 border-b-border-subtle border-t-chart-accuracy p-5 text-center sm:border-e sm:border-b-0 sm:p-6">
-          <div className="mb-1.5 text-[13px] font-bold uppercase tracking-wider text-muted">
-            {t('typing.rawAccuracy')}
-          </div>
-          <div
-            className={[
-              'font-mono text-[36px] leading-[44px] font-extrabold [font-variant-numeric:tabular-nums]',
-              result.rawAccuracy == null ? 'text-muted' : 'text-learning-strong',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            {formatMetric(result.rawAccuracy, '%')}
-          </div>
-        </div>
-
-        {/* Final Accuracy */}
-        <div className="border-t-4 border-t-success-accent p-5 text-center sm:p-6">
-          <div className="mb-1.5 text-[13px] font-bold uppercase tracking-wider text-muted">
-            {t('typing.finalAccuracy')}
-          </div>
-          <div className="font-mono text-[36px] leading-[44px] font-extrabold [font-variant-numeric:tabular-nums] text-ink">
-            {formatMetric(result.finalAccuracy, '%')}
-          </div>
-        </div>
-      </div>
-
-      {(expectedCharacters.length > 0 || typedCharacters.length > 0) && (
-        <section
-          className="mb-7 rounded-card border border-border-subtle bg-surface p-5 sm:p-6"
-          aria-labelledby="session-evidence-title"
+      {/* Notebook-style Session Results card */}
+      <section
+        aria-label={t('results.completedTitle')}
+        className="tf-notebook-card mb-6 rounded-card border border-border-subtle bg-surface p-5 shadow-card sm:p-7"
+      >
+        <div
+          className={`grid grid-cols-1 gap-5 sm:gap-6 ${
+            hasGrossWpm ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+          }`}
         >
-          <h2
-            id="session-evidence-title"
-            className="mb-3 font-display text-xl font-bold"
-          >
-            {t('results.sessionEvidence')}
-          </h2>
-          <p className="mb-4 text-sm text-muted">
-            {t('results.sessionEvidenceHelp')}
-          </p>
-          <p
-            className="wrap-anywhere rounded-control bg-page p-4 font-mono text-lg leading-9 [font-variant-ligatures:none]"
-            lang="en"
-            dir="ltr"
-            aria-label={t('results.sessionEvidence')}
-          >
-            {expectedCharacters.map((expected, index) => {
-              const entered = typedCharacters[index];
-              if (entered === undefined) {
-                return (
-                  <span key={index} className="text-muted">
-                    {expected === ' ' ? ' ' : expected}
-                  </span>
-                );
-              }
-              const isMistake = entered !== expected;
-              return (
-                <span
-                  key={index}
-                  className={isMistake
-                    ? 'rounded-sm bg-error-soft text-error-text underline decoration-double decoration-2 underline-offset-4'
-                    : 'text-ink'}
-                  aria-label={isMistake
-                    ? t('results.typedInsteadOf', {
-                        typed:
-                          entered === ' ' ? t('typing.spaceKey') : entered,
-                        expected:
-                          expected === ' ' ? t('typing.spaceKey') : expected,
-                      })
-                    : undefined}
-                >
-                  {entered === ' ' && isMistake ? '␣' : entered}
-                </span>
-              );
-            })}
-          </p>
-        </section>
-      )}
+          {/* Net WPM */}
+          <div>
+            <div className="mb-1 text-[13px] font-semibold text-muted">
+              {t('typing.wpm')}
+            </div>
+            <div className="font-mono text-[32px] font-extrabold leading-[40px] [font-variant-numeric:tabular-nums] text-learning-strong sm:text-[36px]">
+              {formatMetric(result.netWpm)}
+            </div>
+          </div>
 
-      {/* Confirmed rewards and the evidence-based next step follow the session evidence. */}
-      {isOfficial && (
-        <div className="mb-8 flex flex-col gap-5">
-          {/* Rewards Earned Card */}
-          {( (showRewards && (Number.isFinite(xpEarned) || Number.isFinite(streakDays))) ||
-            reason) && (
-            <div className="rounded-card border border-border-subtle bg-surface p-5 sm:p-6">
-              {showRewards && (Number.isFinite(xpEarned) ||
-                Number.isFinite(streakDays)) && (
-                <>
-                  <div className="flex items-center gap-2 mb-3 text-reward-text">
-                    <TrophyIcon size={20} />
-                    <span className="font-bold text-[15px]">
-                      {t('results.rewardsEarned')}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-3 items-center">
-                    {Number.isFinite(xpEarned) && (
-                      <div className="flex items-center gap-2 py-2 px-3.5 rounded-full bg-reward-soft text-reward-text font-bold text-[15px]">
-                        <span aria-hidden="true">⭐</span>
-                        <span>{t('results.xpEarned', { count: xpEarned })}</span>
-                      </div>
-                    )}
-                    {Number.isFinite(streakDays) && (
-                      <div className="flex items-center gap-2 py-2 px-3.5 rounded-full bg-streak-panel text-streak-text font-bold text-[15px]">
-                        <FlameIcon size={18} />
-                        <span>
-                          {t('results.streakMaintained', { days: streakDays })}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-              {reason && (
-                <div className="mt-4 rounded-control bg-subtle p-4">
-                  <div className="mb-2 font-bold text-[15px]">
-                    {t('results.whyPractice')}
-                  </div>
-                  <p className="text-[14px] leading-[22px] text-muted">
-                    {reason}
-                  </p>
-                </div>
-              )}
+          {/* Gross WPM (shown only when returned by server) */}
+          {hasGrossWpm && (
+            <div>
+              <div className="mb-1 text-[13px] font-semibold text-muted">
+                {t('progress.grossWpm')}
+              </div>
+              <div className="font-mono text-[32px] font-extrabold leading-[40px] [font-variant-numeric:tabular-nums] text-ink sm:text-[36px]">
+                {formatMetric(result.grossWpm)}
+              </div>
             </div>
           )}
-        </div>
-      )}
 
-      {/* Action Buttons */}
-      <div className="flex flex-wrap justify-center gap-3">
+          {/* Raw Accuracy */}
+          <div>
+            <div className="mb-1 text-[13px] font-semibold text-muted">
+              {t('typing.rawAccuracy')}
+            </div>
+            <div
+              className={[
+                'font-mono text-[32px] font-extrabold leading-[40px] [font-variant-numeric:tabular-nums] sm:text-[36px]',
+                result.rawAccuracy == null ? 'text-muted' : 'text-learning-strong',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              {formatMetric(result.rawAccuracy, '%')}
+            </div>
+          </div>
+
+          {/* Final Accuracy */}
+          <div>
+            <div className="mb-1 text-[13px] font-semibold text-muted">
+              {t('typing.finalAccuracy')}
+            </div>
+            <div className="font-mono text-[32px] font-extrabold leading-[40px] [font-variant-numeric:tabular-nums] text-ink sm:text-[36px]">
+              {formatMetric(result.finalAccuracy, '%')}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2-Column Evidence + Rewards Row */}
+      <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+        {(expectedCharacters.length > 0 || typedCharacters.length > 0) && (
+          <section
+            className="rounded-card border border-border-subtle bg-selected-key-evidence p-5 sm:p-6"
+            aria-labelledby="session-evidence-title"
+          >
+            <h2
+              id="session-evidence-title"
+              className="mb-2 font-display text-xl font-bold text-ink"
+            >
+              {t('results.sessionEvidence')}
+            </h2>
+            <p className="mb-4 text-sm text-muted">
+              {t('results.sessionEvidenceHelp')}
+            </p>
+            <p
+              className="wrap-anywhere rounded-control border border-border-subtle bg-worked-paper p-4 font-mono text-lg leading-9 [font-variant-ligatures:none]"
+              lang="en"
+              dir="ltr"
+              aria-label={t('results.sessionEvidence')}
+            >
+              {expectedCharacters.map((expected, index) => {
+                const entered = typedCharacters[index];
+                if (entered === undefined) {
+                  return (
+                    <span key={index} className="text-muted">
+                      {expected === ' ' ? ' ' : expected}
+                    </span>
+                  );
+                }
+                const isMistake = entered !== expected;
+                return (
+                  <span
+                    key={index}
+                    className={isMistake
+                      ? 'rounded-sm bg-error-soft text-error-text underline decoration-double decoration-2 underline-offset-4'
+                      : 'text-ink'}
+                    aria-label={isMistake
+                      ? t('results.typedInsteadOf', {
+                          typed:
+                            entered === ' ' ? t('typing.spaceKey') : entered,
+                          expected:
+                            expected === ' ' ? t('typing.spaceKey') : expected,
+                        })
+                      : undefined}
+                  >
+                    {entered === ' ' && isMistake ? '␣' : entered}
+                  </span>
+                );
+              })}
+            </p>
+          </section>
+        )}
+
+        {isOfficial && showRewards && (Number.isFinite(xpEarned) || Number.isFinite(streakDays)) && (
+          <aside className="flex flex-col justify-between rounded-card border border-border-subtle bg-surface p-5 shadow-card sm:p-6">
+            <div>
+              <div className="mb-3 flex items-center gap-2 text-reward-text">
+                <TrophyIcon size={20} />
+                <span className="font-bold text-[15px] text-ink">
+                  {t('results.rewardsEarned')}
+                </span>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                {Number.isFinite(xpEarned) && (
+                  <div className="flex items-center gap-2 rounded-control bg-reward-soft px-3.5 py-2 text-[15px] font-bold text-reward-text">
+                    <span aria-hidden="true">⭐</span>
+                    <span>{t('results.xpEarned', { count: xpEarned })}</span>
+                  </div>
+                )}
+                {Number.isFinite(streakDays) && (
+                  <div className="flex items-center gap-2 rounded-control bg-streak-panel px-3.5 py-2 text-[15px] font-bold text-streak-text">
+                    <FlameIcon size={18} />
+                    <span>
+                      {t('results.streakMaintained', { days: streakDays })}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Bottom Dark Banner: Reason + Primary/Secondary Actions */}
+      <section className="rounded-card border border-border-subtle bg-inverse p-5 text-on-inverse shadow-card sm:p-7">
+        {isOfficial && reason && (
+          <div className="mb-5">
+            <h2 className="mb-1.5 font-display text-xl font-bold text-on-inverse">
+              {t('results.whyPractice')}
+            </h2>
+            <p className="max-w-2xl text-[14px] leading-[22px] text-on-inverse/80">
+              {reason}
+            </p>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="flex flex-wrap items-center gap-3">
         {isCourseLesson ? (
           <>
             {canGoToNextLesson ? (
@@ -381,7 +402,8 @@ export function OfficialResult({
             </button>
           </>
         )}
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

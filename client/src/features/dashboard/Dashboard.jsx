@@ -111,45 +111,45 @@ export function Dashboard({
         </header>
 
         <section
-          className="tf-panel relative overflow-hidden rounded-card border border-border-subtle bg-surface p-5 text-ink shadow-card sm:p-8"
+          className="relative overflow-hidden rounded-card border border-border-subtle bg-inverse p-5 text-on-inverse shadow-card sm:p-8"
           aria-labelledby="recommendation-title"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-learning-accent via-learning-accent/60 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[var(--tf-color-illustration-tangerine)]"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -end-16 -top-16 size-56 rounded-full bg-learning-accent/8 blur-2xl"
+            className="pointer-events-none absolute -end-16 -top-16 size-56 rounded-full bg-learning-accent/15 blur-2xl"
           />
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-learning-accent/25 bg-learning-soft px-3 py-1 text-xs font-bold text-learning-strong">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-mono text-xs font-semibold text-on-inverse">
             <span
-              className="size-2 rounded-full bg-learning-accent"
+              className="size-2 rounded-full bg-[var(--tf-color-illustration-tangerine)]"
               aria-hidden="true"
             />
             {t('dashboard.serverRecommendation')}
           </div>
           <h2
             id="recommendation-title"
-            className="mb-2 font-display text-2xl font-extrabold tracking-tight"
+            className="mb-2 font-display text-2xl font-extrabold tracking-tight text-on-inverse"
           >
             {recommendationCopy.title}
           </h2>
           {/* NOTE FOR DEVS ? BE-06/BE-07: replace English prose with reviewed
               reason codes/parameters when available; do not infer or translate policy. */}
-          <p className="mb-6 max-w-2xl leading-relaxed text-muted" lang="en" dir="ltr">
+          <p className="mb-6 max-w-2xl leading-relaxed text-on-inverse/80" lang="en" dir="ltr">
             {recommendationCopy.reason}
           </p>
           {recommendation.activity !== 'practice' && recommendation.activity !== 'placement' && (
-            <p className="mb-4 text-sm text-muted">
+            <p className="mb-4 text-sm text-on-inverse/75">
               {t('dashboard.modeUnavailable')}
             </p>
           )}
           {recommendation?.weakestKey && (
-            <div className="mb-6 flex items-center gap-2.5 text-sm font-bold">
+            <div className="mb-6 flex items-center gap-2.5 text-sm font-bold text-on-inverse">
               <span>{t('dashboard.focusKey')}</span>
               <kbd
-                className="inline-flex size-10 items-center justify-center rounded-control border border-learning-accent bg-learning-accent font-mono text-base font-extrabold text-learning-foreground shadow-node"
+                className="inline-flex size-11 items-center justify-center rounded-control border border-[var(--tf-color-illustration-tangerine)] bg-learning-accent font-mono text-base font-extrabold text-learning-foreground shadow-node"
                 dir="ltr"
               >
                 {recommendation.weakestKey.toUpperCase()}
@@ -168,7 +168,7 @@ export function Dashboard({
               }
               disabled={launchPending}
               aria-busy={launchPending}
-              className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-learning-accent px-7 font-bold text-learning-foreground shadow-node transition hover:bg-action-hover active:translate-y-[1px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-control bg-learning-accent px-7 font-bold text-learning-foreground shadow-node transition hover:bg-action-hover active:translate-y-[1px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             >
               <PlayIcon size={18} />
               <span>
@@ -188,7 +188,7 @@ export function Dashboard({
             <button
               type="button"
               onClick={() => onNavigate('courses')}
-              className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-control bg-surface px-5 text-sm font-bold text-ink transition-colors hover:border-learning-accent hover:bg-learning-soft"
+              className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-control border border-white/25 bg-white/10 px-5 text-sm font-bold text-on-inverse transition-colors hover:bg-white/20"
             >
               <BookOpenIcon size={16} />
               <span>{t('nav.courses')}</span>
@@ -312,43 +312,59 @@ export function Dashboard({
         </section>
 
         <section
-          className="tf-panel rounded-card border border-border-subtle bg-surface p-4 shadow-card sm:p-6"
+          className="rounded-card border border-warning-accent/25 bg-streak-panel p-4 shadow-card sm:p-6"
           aria-labelledby="account-level-title"
         >
-          <div className="mb-4 flex items-center gap-2">
-            <span className="inline-flex size-8 items-center justify-center rounded-control bg-reward-soft text-reward-text">
-              <TrophyIcon size={16} />
-            </span>
-            <h2 id="account-level-title" className="font-bold">
-              {t('dashboard.accountProgress')}
+          <div className="mb-3 flex items-center gap-2.5 text-streak-text">
+            <FlameIcon size={20} />
+            <h2 id="account-level-title" className="font-bold text-ink">
+              {t('dashboard.dayStreak', { days: data.streak })}
             </h2>
           </div>
-          <div className="mb-3 flex items-center justify-between rounded-control bg-page/70 px-3 py-2">
-            <span className="text-sm text-muted">{t('dashboard.level')}</span>
-            <span className="text-2xl font-extrabold text-learning-strong">
-              {user.level}
+          <p className="mb-4 text-sm text-muted">
+            {t('dashboard.accountProgress')}
+          </p>
+          <div className="flex items-center justify-between border-t border-border-subtle/70 pt-3 text-sm">
+            <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+              <TrophyIcon size={15} />
+              <span>
+                {t('dashboard.level')} {user.level}
+              </span>
             </span>
-          </div>
-          <div className="mb-4 flex items-center justify-between rounded-control bg-page/70 px-3 py-2">
-            <span className="text-sm text-muted">
-              {t('dashboard.experience')}
+            <span className="font-mono font-bold text-ink" dir="ltr">
+              {user.xp} XP
             </span>
-            <span className="font-mono font-bold text-ink">{user.xp} XP</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-control border border-warning-accent/20 bg-streak-panel p-3 text-sm font-bold text-streak-text">
-            <FlameIcon size={18} />
-            <span>{t('dashboard.dayStreak', { days: data.streak })}</span>
           </div>
         </section>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('progress')}
-          className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-border-control bg-surface px-5 font-bold text-ink transition hover:border-learning-accent hover:bg-learning-soft"
+        <section
+          className="rounded-card border border-success-accent/25 bg-suggested-drill p-4 shadow-card sm:p-6"
+          aria-labelledby="dashboard-review-title"
         >
-          <TrendingUpIcon size={17} />
-          <span>{t('dashboard.viewProgress')}</span>
-        </button>
+          <h2 id="dashboard-review-title" className="mb-2 font-bold text-ink">
+            {t('nav.review')}
+          </h2>
+          <p className="mb-4 text-sm text-muted">
+            {t('dashboard.viewProgress')}
+          </p>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('review')}
+              className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control border border-border-control bg-surface px-4 text-sm font-bold text-ink transition hover:border-learning-accent hover:bg-learning-soft"
+            >
+              <span>{t('nav.review')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('progress')}
+              className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control border border-transparent bg-transparent px-4 text-sm font-bold text-action-link transition hover:bg-surface/70"
+            >
+              <TrendingUpIcon size={16} />
+              <span>{t('dashboard.viewProgress')}</span>
+            </button>
+          </div>
+        </section>
       </aside>
     </div>
   );

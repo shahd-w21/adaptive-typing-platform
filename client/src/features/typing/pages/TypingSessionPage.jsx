@@ -481,46 +481,52 @@ export function TypingSessionPage({
 
       {/* Main 960px Study Stage */}
       <div className="relative mx-auto max-w-[var(--study-max)] p-4 sm:p-6">
-        {/* Activity Header */}
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="font-display rtl:font-arabic leading-[34px] font-bold text-[20px] mb-1">
-              {t('practice.cardTitle')}
-            </h1>
-            <p className="text-[14px] text-muted">
-              {t('practice.description')}
-            </p>
-          </div>
+        {/* Activity Header Banner matching Figma Active Typing */}
+        <div className="relative mb-5 overflow-hidden rounded-card border border-border-subtle bg-inverse px-5 py-4 text-on-inverse shadow-card sm:px-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[var(--tf-color-illustration-tangerine)]"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="font-display rtl:font-arabic leading-[30px] font-bold text-[22px] text-on-inverse mb-0.5">
+                {t('practice.cardTitle')}
+              </h1>
+              <p className="text-[14px] text-on-inverse/80">
+                {t('practice.description')}
+              </p>
+            </div>
 
-          {/* Live Provisional Metrics Bar */}
-          {!reducedPressure ? (
-            <div className="flex items-center gap-4 rounded-card border border-border-subtle bg-surface px-4 py-2.5 shadow-card">
-              <div className="text-end">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                  {t('typing.liveProvisional')}
-                </div>
-                <div className="[direction:ltr]! text-left! [unicode-bidi:isolate] font-mono! flex items-center gap-3 text-[18px] font-extrabold [font-variant-numeric:tabular-nums]">
-                  {remainingMs !== null && (() => {
-                    const totalSec = Math.ceil(remainingMs / 1000);
-                    return (
-                      <span className="rounded-control bg-learning-soft px-2 py-0.5 text-learning-strong" data-testid="timed-countdown">
-                        {Math.floor(totalSec / 60)}:
-                        {String(totalSec % 60).padStart(2, '0')}
-                      </span>
-                    );
-                  })()}
-                  <span className="text-ink">{live.formattedNetWpm} WPM</span>
-                  <span className="text-success-text">
-                    {live.formattedRawAccuracy}
-                  </span>
+            {/* Live Provisional Metrics Bar */}
+            {!reducedPressure ? (
+              <div className="flex items-center gap-4 rounded-control border border-white/20 bg-white/10 px-4 py-2">
+                <div className="text-end">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-on-inverse/75">
+                    {t('typing.liveProvisional')}
+                  </div>
+                  <div className="[direction:ltr]! text-left! [unicode-bidi:isolate] font-mono! flex items-center gap-3 text-[18px] font-extrabold [font-variant-numeric:tabular-nums]">
+                    {remainingMs !== null && (() => {
+                      const totalSec = Math.ceil(remainingMs / 1000);
+                      return (
+                        <span className="rounded-control bg-learning-accent px-2 py-0.5 text-learning-foreground" data-testid="timed-countdown">
+                          {Math.floor(totalSec / 60)}:
+                          {String(totalSec % 60).padStart(2, '0')}
+                        </span>
+                      );
+                    })()}
+                    <span className="text-on-inverse">{live.formattedNetWpm} WPM</span>
+                    <span className="text-[#86EFAC]">
+                      {live.formattedRawAccuracy}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : (
-            <div className="text-[12px] text-muted italic">
-              {t('typing.timerContinues')}
-            </div>
-          )}
+            ) : (
+              <div className="text-[12px] text-on-inverse/75 italic">
+                {t('typing.timerContinues')}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Immediate progress feedback must not lag behind recorded input. */}

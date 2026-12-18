@@ -263,11 +263,11 @@ export function StudentShell({
             tabIndex={-1}
             className="tf-page-enter mx-auto my-0 w-full min-w-0 max-w-[var(--content-max)] flex-1 px-4 py-6 sm:px-6 sm:py-8 xl:px-8 [&_h1]:tracking-[-0.035em] [&_h1]:leading-tight"
           >
-            {role === "student" && <RewardNotifications />}
             {children}
           </main>
         </div>
       </div>
+      {role === "student" && <RewardNotifications />}
       <Dialog
         open={mobileDrawerOpen}
         onClose={() => setMobileDrawerOpen(false)}

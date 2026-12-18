@@ -33,16 +33,28 @@ export function CoursePath({ units = [], onStartLesson, disabled = false }) {
           <section
             key={unit.id}
             aria-labelledby={`unit-heading-${unit.id}`}
-            className={`rounded-card border p-6 sm:p-7 shadow-card [transition:translate_var(--motion-fast),_box-shadow_var(--motion-fast),_border-color_var(--motion-fast)] ${
+            className={`overflow-hidden rounded-card border shadow-card [transition:translate_var(--motion-fast),_box-shadow_var(--motion-fast),_border-color_var(--motion-fast)] ${
               isUnitLocked
-                ? 'border-border-subtle/60 bg-page/60'
+                ? 'border-border-subtle/70 bg-page/70'
                 : isUnitInProgress
                   ? 'border-learning-accent/40 bg-surface'
                   : 'border-border-subtle bg-surface'
             }`}
           >
-            {/* Unit Header matching LearningPath card rhythm */}
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            {/* Unit Banner matching Figma dark-navy unit header */}
+            <div
+              className={`relative flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-7 ${
+                isUnitLocked
+                  ? 'border-b border-border-subtle bg-subtle/60 text-ink'
+                  : 'bg-inverse text-on-inverse'
+              }`}
+            >
+              {!isUnitLocked && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[var(--tf-color-illustration-tangerine)]"
+                />
+              )}
               <div className="flex items-start gap-3.5 min-w-0">
                 <span
                   className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full font-bold text-xs ${
@@ -52,7 +64,7 @@ export function CoursePath({ units = [], onStartLesson, disabled = false }) {
                         ? 'bg-learning-accent text-learning-foreground shadow-xs'
                         : isUnitLocked
                           ? 'bg-disabled-bg text-disabled-text'
-                          : 'bg-subtle text-ink border border-border-control'
+                          : 'bg-white/15 text-on-inverse border border-white/25'
                   }`}
                   aria-hidden="true"
                 >
@@ -66,7 +78,11 @@ export function CoursePath({ units = [], onStartLesson, disabled = false }) {
                 </span>
                 <div className="min-w-0">
                   <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-muted uppercase tracking-wider">
+                    <span
+                      className={`font-mono text-xs font-semibold uppercase tracking-wider ${
+                        isUnitLocked ? 'text-muted' : 'text-on-inverse/75'
+                      }`}
+                    >
                       {t('courses.unitsLabel')} {unit.unitIndex}
                     </span>
                     {isUnitCompleted && (
@@ -83,13 +99,17 @@ export function CoursePath({ units = [], onStartLesson, disabled = false }) {
                   <h3
                     id={`unit-heading-${unit.id}`}
                     className={`font-display rtl:font-arabic text-[20px] leading-[30px] font-bold ${
-                      isUnitLocked ? 'text-muted' : 'text-ink'
+                      isUnitLocked ? 'text-muted' : 'text-on-inverse'
                     }`}
                   >
                     {unit.title}
                   </h3>
                   {unit.description && (
-                    <p className="mt-1 text-[14px] text-muted">
+                    <p
+                      className={`mt-1 text-[14px] ${
+                        isUnitLocked ? 'text-muted' : 'text-on-inverse/80'
+                      }`}
+                    >
                       {unit.description}
                     </p>
                   )}
@@ -97,22 +117,32 @@ export function CoursePath({ units = [], onStartLesson, disabled = false }) {
               </div>
 
               {/* Progress Count */}
-              <div className="shrink-0 text-xs font-semibold text-muted sm:pt-1">
+              <div
+                className={`shrink-0 text-xs font-semibold sm:pt-1 ${
+                  isUnitLocked ? 'text-muted' : 'text-on-inverse/80'
+                }`}
+              >
                 {unit.completedLessonsCount} / {unit.lessonCount || unit.lessons?.length || 0}{' '}
                 {t('courses.lessonsCompletedLabel')}
               </div>
             </div>
 
-            {/* Vertical Dashed Node Sequence matching LearningPath */}
-            <div className="relative flex flex-col gap-5 sm:before:absolute sm:before:inset-y-9 sm:before:start-[40px] sm:before:border-s-2 sm:before:border-dashed sm:before:border-border-control">
-              {(unit.lessons ?? []).map((lesson) => (
-                <LessonNode
-                  key={lesson.id}
-                  lesson={lesson}
-                  onStart={(targetLesson) => onStartLesson(targetLesson, unit)}
-                  disabled={disabled || isUnitLocked}
-                />
-              ))}
+            {/* Warm sand path canvas inspired by Figma Course Path */}
+            <div
+              className={`p-5 sm:p-7 ${
+                isUnitLocked ? 'bg-page/40' : 'bg-map-sand'
+              }`}
+            >
+              <div className="relative flex flex-col gap-5 sm:before:absolute sm:before:inset-y-9 sm:before:start-[40px] sm:before:border-s-2 sm:before:border-dashed sm:before:border-border-control">
+                {(unit.lessons ?? []).map((lesson) => (
+                  <LessonNode
+                    key={lesson.id}
+                    lesson={lesson}
+                    onStart={(targetLesson) => onStartLesson(targetLesson, unit)}
+                    disabled={disabled || isUnitLocked}
+                  />
+                ))}
+              </div>
             </div>
           </section>
         );
