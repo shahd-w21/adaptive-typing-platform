@@ -399,141 +399,182 @@ export function TypingSessionPage({
     Math.round((buffer.length / assignedText.length) * 100),
   );
 
+  const nextKeyDisplay = nextChar === ' ' ? 'SPACE' : nextChar ? nextChar.toUpperCase() : '—';
+
   return (
-    <div className="min-h-screen bg-page">
-      {/* Study Shell Top Bar */}
-      <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-white/15 bg-inverse px-4 py-3 text-on-inverse sm:px-6">
-        <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
-          <button
-            type="button"
-            onClick={() => {
-              if (buffer.length > 0) setShowExitConfirm(true);
-              else onExit();
-            }}
-            className="flex min-h-11 items-center gap-1.5 rounded-control border-0 bg-transparent px-3 text-[14px] font-bold text-on-inverse hover:bg-surface/10"
-          >
-            <ArrowLeftIcon
-              size={18}
-              className={[isRTL ? 'rotate-180' : 'transform-none']
-                .filter(Boolean)
-                .join(' ')}
-            />
-            <span>{t('common.exit')}</span>
-          </button>
+    <div className="min-h-screen bg-page lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
+      {/* Sleek Studio Top Bar */}
+      <header className="sticky top-0 z-40 shrink-0 border-b border-white/10 bg-inverse/95 text-on-inverse backdrop-blur-xl">
+        <div className="mx-auto flex min-h-14 w-full max-w-[1280px] flex-wrap items-center justify-between gap-2.5 px-4 py-1.5 sm:px-6">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (buffer.length > 0) setShowExitConfirm(true);
+                else onExit();
+              }}
+              className="tf-pressable inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/16 bg-white/6 px-3.5 text-[13px] font-bold text-on-inverse transition-colors hover:border-white/30 hover:bg-white/14"
+            >
+              <ArrowLeftIcon
+                size={16}
+                className={[isRTL ? 'rotate-180' : 'transform-none']
+                  .filter(Boolean)
+                  .join(' ')}
+              />
+              <span>{t('common.exit')}</span>
+            </button>
 
-          <span className="rounded-control bg-surface/10 px-3 py-1.5 text-[12px] font-bold text-on-inverse" lang="en" dir="ltr">
-            {modeLabel}
-          </span>
-        </div>
-
-        {/* View Options & Preferences */}
-        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3.5">
-          {/* Large Text Toggle */}
-          <button
-            type="button"
-            onClick={() => setLargeText(!largeText)}
-            className={[
-              'min-h-11 rounded-control border border-white/30 px-3 text-[13px] text-on-inverse',
-              largeText
-                ? 'bg-white/20 font-extrabold'
-                : 'bg-transparent font-medium',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            aria-pressed={largeText}
-          >
-            {t('typing.largeText')}: {largeText ? t('typing.on') : t('typing.off')}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowHandGuide(visible => !visible)}
-            aria-pressed={showHandGuide}
-            className={[
-              'min-h-11 rounded-control border border-white/30 px-3 text-[13px] text-on-inverse',
-              showHandGuide ? 'bg-white/20 font-bold' : 'bg-transparent font-medium',
-            ].join(' ')}
-          >
-            {t('typing.handGuide')}: {showHandGuide ? t('typing.on') : t('typing.off')}
-          </button>
-
-          {/* Reduced Pressure Toggle */}
-          <button
-            type="button"
-            onClick={() => setReducedPressure(!reducedPressure)}
-            className={[
-              'min-h-11 rounded-control border border-white/30 px-3 text-[13px] text-on-inverse',
-              reducedPressure
-                ? 'bg-white/20 font-extrabold'
-                : 'bg-transparent font-medium',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            aria-pressed={reducedPressure}
-          >
-            {t('typing.reducedPressure')}: {reducedPressure ? t('typing.on') : t('typing.off')}
-          </button>
-
-          <LanguageSelector compact />
-          <AppearanceSelector compact />
-        </div>
-      </div>
-
-      {/* Main 960px Study Stage */}
-      <div className="relative mx-auto max-w-[var(--study-max)] p-4 sm:p-6">
-        {/* Activity Header matching Figma 06 Active typing (node 9:91) */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-[4px] border-t-[3px] border-t-learning-accent bg-[#242E3E] p-4 text-[#F5F3F0] sm:p-5">
-          <div>
-            <h1 className="mb-1 font-display text-[22px] leading-[32px] font-bold text-[#F5F3F0] rtl:font-arabic">
-              {t('practice.cardTitle')}
-            </h1>
-            <p className="text-[14px] text-[#F5F3F0]/85">
-              {t('practice.description')}
-            </p>
+            <span
+              className="inline-flex min-h-9 items-center gap-2 rounded-full border border-white/12 bg-white/6 px-3.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-on-inverse/90"
+              lang="en"
+              dir="ltr"
+            >
+              <span
+                className="size-1.5 rounded-full bg-[var(--tf-color-illustration-tangerine)]"
+                aria-hidden="true"
+              />
+              <span>{modeLabel}</span>
+            </span>
           </div>
 
-          {/* Live Provisional Metrics Bar */}
-          {!reducedPressure ? (
-            <div className="flex items-center gap-4 rounded-control border border-border-subtle bg-surface px-4 py-2.5 text-ink shadow-card">
-              <div className="text-end">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                  {t('typing.liveProvisional')}
-                </div>
-                <div className="[direction:ltr]! text-left! [unicode-bidi:isolate] font-mono! flex items-center gap-3 text-[18px] font-extrabold [font-variant-numeric:tabular-nums]">
+          {/* Grouped View Options Dock + One-Click Preference Controls */}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center gap-1 rounded-full border border-white/12 bg-white/6 p-1">
+              <button
+                type="button"
+                onClick={() => setLargeText(!largeText)}
+                aria-pressed={largeText}
+                className={`min-h-8 rounded-full px-3 text-[12px] transition-colors ${
+                  largeText
+                    ? 'bg-surface font-bold text-ink shadow-sm'
+                    : 'bg-transparent font-medium text-on-inverse/82 hover:bg-white/10 hover:text-on-inverse'
+                }`}
+              >
+                {t('typing.largeText')}: {largeText ? t('typing.on') : t('typing.off')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowHandGuide(visible => !visible)}
+                aria-pressed={showHandGuide}
+                className={`min-h-8 rounded-full px-3 text-[12px] transition-colors ${
+                  showHandGuide
+                    ? 'bg-surface font-bold text-ink shadow-sm'
+                    : 'bg-transparent font-medium text-on-inverse/82 hover:bg-white/10 hover:text-on-inverse'
+                }`}
+              >
+                {t('typing.handGuide')}: {showHandGuide ? t('typing.on') : t('typing.off')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setReducedPressure(!reducedPressure)}
+                aria-pressed={reducedPressure}
+                className={`min-h-8 rounded-full px-3 text-[12px] transition-colors ${
+                  reducedPressure
+                    ? 'bg-surface font-bold text-ink shadow-sm'
+                    : 'bg-transparent font-medium text-on-inverse/82 hover:bg-white/10 hover:text-on-inverse'
+                }`}
+              >
+                {t('typing.reducedPressure')}: {reducedPressure ? t('typing.on') : t('typing.off')}
+              </button>
+            </div>
+
+            <div className="public-header-controls flex items-center gap-0.5 text-on-inverse/85">
+              <LanguageSelector compact />
+              <AppearanceSelector compact />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main 960px Focus Studio Stage — fits cleanly inside one desktop screen */}
+      <div className="relative mx-auto flex w-full max-w-[var(--study-max)] flex-1 flex-col justify-center px-4 py-3 sm:px-6 sm:py-4">
+        {/* Studio Header & Live Telemetry Readout */}
+        <div className="relative mb-3 overflow-hidden rounded-[20px] border border-border-subtle bg-inverse px-4 py-3 text-on-inverse shadow-card sm:px-5 sm:py-3.5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-learning-accent via-[var(--tf-color-illustration-tangerine)] to-learning-accent/40"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="font-editorial text-[22px] leading-[1.15] font-normal tracking-[-0.02em] text-on-inverse rtl:font-arabic rtl:font-bold sm:text-[26px]">
+                {t('practice.cardTitle')}
+              </h1>
+              <p className="text-[13px] text-on-inverse/76">
+                {t('practice.description')}
+              </p>
+            </div>
+
+            {/* Live Provisional Telemetry Strip */}
+            {!reducedPressure ? (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/14 bg-white/8 px-3.5 py-2">
+                <div className="[direction:ltr]! text-left! [unicode-bidi:isolate] flex items-center gap-3.5">
                   {remainingMs !== null && (() => {
                     const totalSec = Math.ceil(remainingMs / 1000);
                     return (
-                      <span className="rounded-control bg-learning-soft px-2 py-0.5 text-learning-strong" data-testid="timed-countdown">
-                        {Math.floor(totalSec / 60)}:
-                        {String(totalSec % 60).padStart(2, '0')}
-                      </span>
+                      <div className="flex flex-col">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-on-inverse/65">
+                          TIME
+                        </span>
+                        <span className="rounded-lg bg-learning-accent px-2 py-0.5 font-mono text-[16px] font-extrabold text-learning-foreground tabular-nums" data-testid="timed-countdown">
+                          {Math.floor(totalSec / 60)}:
+                          {String(totalSec % 60).padStart(2, '0')}
+                        </span>
+                      </div>
                     );
                   })()}
-                  <span className="text-ink">{live.formattedNetWpm} WPM</span>
-                  <span className="text-success-text">
-                    {live.formattedRawAccuracy}
-                  </span>
+                  <div className="flex flex-col">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-on-inverse/65">
+                      WPM
+                    </span>
+                    <span className="font-mono text-[18px] font-extrabold leading-tight text-on-inverse tabular-nums">
+                      {live.formattedNetWpm}
+                    </span>
+                  </div>
+                  <span className="h-6 w-px bg-white/16" aria-hidden="true" />
+                  <div className="flex flex-col">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-on-inverse/65">
+                      ACC
+                    </span>
+                    <span className="font-mono text-[18px] font-extrabold leading-tight text-[#86EFAC] tabular-nums">
+                      {live.formattedRawAccuracy}
+                    </span>
+                  </div>
+                  {nextChar && (
+                    <>
+                      <span className="h-6 w-px bg-white/16 max-sm:hidden" aria-hidden="true" />
+                      <div className="flex flex-col items-center max-sm:hidden">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-on-inverse/65">
+                          NEXT
+                        </span>
+                        <span className="mt-0.5 inline-flex min-w-8 items-center justify-center rounded-lg border border-[var(--tf-color-illustration-tangerine)] bg-learning-accent px-2 py-0.5 font-mono text-[11px] font-bold text-learning-foreground">
+                          {nextKeyDisplay}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
-            </div>
-          ) : (
-            <div className="text-[12px] text-[#F5F3F0]/85 italic">
-              {t('typing.timerContinues')}
-            </div>
-          )}
+            ) : (
+              <div className="rounded-full border border-white/14 bg-white/8 px-3.5 py-1 text-[12px] text-on-inverse/82 italic">
+                {t('typing.timerContinues')}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Immediate progress feedback matching Figma 06 Active typing (node 9:94) */}
-        <div className="mb-5">
-          <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
+        {/* Immediate progress track */}
+        <div className="mb-3">
+          <div className="mb-1 flex items-center justify-between text-xs text-muted">
             <span className="font-semibold">{t('courses.progressLabel')}</span>
-            <span dir="ltr" className="font-mono tabular-nums">
-              {buffer.length} / {assignedText.length}
+            <span dir="ltr" className="font-mono font-semibold tabular-nums">
+              {buffer.length} / {assignedText.length} · {progressPercent}%
             </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-border-subtle">
+          <div className="h-1.5 overflow-hidden rounded-full bg-border-subtle/80">
             <div
-              className="h-full bg-learning-accent"
+              className="h-full rounded-full bg-gradient-to-r from-learning-accent to-[var(--tf-color-illustration-tangerine)] transition-[width] duration-150 ease-out motion-reduce:transition-none"
               style={{ width: `${progressPercent}%` }}
             />
           </div>

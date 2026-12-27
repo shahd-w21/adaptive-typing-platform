@@ -918,9 +918,33 @@ function AppRoutes() {
   );
 }
 
+/**
+ * Reset scroll position to the top on forward route transitions so new pages
+ * always open from the start while keeping hash anchors and back/forward history intact.
+ */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+
+  useEffect(() => {
+    if (navigationType === 'POP' || hash) {
+      return;
+    }
+
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: 'instant',
+    });
+  }, [pathname, hash, navigationType]);
+
+  return null;
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AppRoutes />
     </BrowserRouter>
   );

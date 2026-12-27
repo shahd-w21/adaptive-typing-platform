@@ -37,10 +37,10 @@ Map these 34 semantic variables from the Figma collection to the application the
 
 | Figma variable | Light | Dark | Role |
 | --- | --- | --- | --- |
-| `color/bg/page` | `#F5F3F0` | `#0A0C0F` | Canvas |
-| `color/bg/surface` | `#FBFAF8` | `#12151B` | Cards, inputs, passage, dialogs |
-| `color/bg/subtle` | `#EAE8E4` | `#1B1F27` | Muted sections/table headings |
-| `color/bg/inverse` | `#242E3E` | `#0A0C0F` | Selected marketing sections |
+| `color/bg/page` | `#F5F3F0` | `#141A24` | Canvas |
+| `color/bg/surface` | `#FBFAF8` | `#1C2432` | Cards, inputs, passage, dialogs |
+| `color/bg/subtle` | `#EAE8E4` | `#253042` | Muted sections/table headings |
+| `color/bg/inverse` | `#242E3E` | `#10151F` | Selected marketing sections |
 | `color/text/primary` | `#242E3E` | `#F7F7F9` | Main text/upcoming characters |
 | `color/text/secondary` | `#515B68` | `#B6BBC4` | Supporting copy/metadata |
 | `color/text/inverse` | `#F5F3F0` | `#F7F7F9` | Text on inverse sections |

@@ -27,6 +27,7 @@ import {
 } from '../ui/Icons.jsx';
 import { BrandLogo } from '../ui/BrandLogo.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useScrollDirection } from '../../hooks/useScrollDirection.js';
 
 /**
  * Render the public top navigation bar, wide desktop mega-menus, and mobile drawer.
@@ -44,6 +45,9 @@ export function PublicHeader({ activeTab, onNavigate }) {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [openMega, setOpenMega] = useState(null);
+  const [hasFocusWithin, setHasFocusWithin] = useState(false);
+  const { isScrolled, isHidden } = useScrollDirection();
+  const shouldHide = isHidden && !openMega && !menuOpen && !hasFocusWithin;
 
   const menuId = useId();
   const megaPanelId = useId();
@@ -190,8 +194,8 @@ export function PublicHeader({ activeTab, onNavigate }) {
       const isActive = activeTab === item.id;
       const surfaceClasses = isHeader
         ? isActive
-          ? 'bg-on-inverse/15 font-bold text-on-inverse'
-          : 'font-semibold text-on-inverse/85 hover:bg-on-inverse/10 hover:text-on-inverse'
+          ? 'font-bold text-on-inverse'
+          : 'font-medium text-on-inverse/72 hover:text-on-inverse'
         : isActive
           ? 'bg-learning-soft font-bold text-learning-strong'
           : 'font-medium text-muted hover:bg-subtle hover:text-ink';
@@ -202,9 +206,19 @@ export function PublicHeader({ activeTab, onNavigate }) {
           type="button"
           aria-current={isActive ? 'page' : undefined}
           onClick={() => navigate(item.id)}
-          className={`tf-pressable min-h-11 rounded-control px-2 py-2 text-start text-[13px] whitespace-nowrap xl:px-2.5 xl:text-sm ${surfaceClasses}`}
+          className={`tf-pressable inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+            isHeader
+              ? 'public-header-link relative min-h-9 rounded-full px-3 py-1.5 text-[13px] xl:px-3.5 xl:text-[13.5px]'
+              : 'min-h-11 rounded-control px-2.5 py-2 text-start text-[13px]'
+          } ${surfaceClasses}`}
         >
-          {item.label}
+          {isHeader && isActive && (
+            <span
+              className="size-1.5 shrink-0 rounded-full bg-[var(--tf-color-illustration-tangerine)]"
+              aria-hidden="true"
+            />
+          )}
+          <span>{item.label}</span>
         </button>
       );
     });
@@ -290,207 +304,226 @@ export function PublicHeader({ activeTab, onNavigate }) {
       <a href="#main-content" className="skip-link">
         {t('navigation.skipToContent')}
       </a>
-      <header
-        ref={headerRef}
-        onMouseLeave={openMega ? scheduleMegaClose : undefined}
-        className="site-header public-site-header sticky top-0 z-50 border-b"
-      >
-        <div className="mx-auto flex min-h-16 w-full max-w-[1440px] flex-nowrap items-center justify-between gap-2 px-4 py-2 lg:min-h-[var(--header-height)] lg:gap-2 lg:px-4 xl:gap-4 xl:px-8">
-          <div className="flex min-w-0 items-center gap-2 xl:gap-4">
-            <Link
-              to="/"
-              aria-label={t('navigation.homeLabel')}
-              onClick={() => setOpenMega(null)}
-              className="flex min-h-11 shrink-0 items-center gap-2 rounded-control text-on-inverse"
-            >
-              <BrandLogo />
-            </Link>
-            <nav
-              aria-label={t('navigation.public')}
-              className="hidden items-center gap-0.5 lg:flex xl:gap-1"
-            >
-              <button
-                ref={howTriggerRef}
-                type="button"
-                aria-expanded={openMega === 'how'}
-                aria-controls={openMega === 'how' ? megaPanelId : undefined}
-                onMouseEnter={() => handleMegaHover('how')}
-                onClick={() =>
-                  setOpenMega((current) => (current === 'how' ? null : 'how'))
-                }
-                className={`public-header-link tf-pressable inline-flex min-h-11 items-center gap-1 rounded-control px-2 py-2 text-[13px] font-bold whitespace-nowrap xl:px-2.5 xl:text-sm ${
-                  openMega === 'how' ? 'bg-on-inverse/15' : ''
-                }`}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5">
+        <header
+          ref={headerRef}
+          data-scrolled={isScrolled ? 'true' : undefined}
+          data-hidden={shouldHide ? 'true' : undefined}
+          onFocus={() => setHasFocusWithin(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setHasFocusWithin(false);
+            }
+          }}
+          onMouseLeave={openMega ? scheduleMegaClose : undefined}
+          className="site-header public-site-header pointer-events-auto relative mx-auto w-full max-w-[1320px] rounded-full border"
+        >
+          <div className="public-site-header__inner flex min-h-[58px] w-full flex-nowrap items-center justify-between gap-3 px-4 py-1.5 lg:px-5 xl:px-6">
+            {/* Brand Logo + Desktop Nav (inline-start) */}
+            <div className="flex min-w-0 items-center gap-3 xl:gap-5">
+              <Link
+                to="/"
+                aria-label={t('navigation.homeLabel')}
+                onClick={() => setOpenMega(null)}
+                className="flex min-h-9 shrink-0 items-center rounded-full text-on-inverse transition-opacity hover:opacity-90"
               >
-                <span>{t('nav.howItWorksMenu')}</span>
-                <ChevronDownIcon
-                  size={15}
-                  className={`transition-transform duration-150 ${
-                    openMega === 'how' ? 'rotate-180' : ''
+                <BrandLogo compact={isScrolled} />
+              </Link>
+
+              <nav
+                aria-label={t('navigation.public')}
+                className="hidden min-w-0 items-center gap-0.5 lg:flex xl:gap-1"
+              >
+                <button
+                  ref={howTriggerRef}
+                  type="button"
+                  aria-expanded={openMega === 'how'}
+                  aria-controls={openMega === 'how' ? megaPanelId : undefined}
+                  onMouseEnter={() => handleMegaHover('how')}
+                  onClick={() =>
+                    setOpenMega((current) => (current === 'how' ? null : 'how'))
+                  }
+                  className={`public-header-link public-header-trigger tf-pressable inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors xl:px-3.5 xl:text-[13.5px] ${
+                    openMega === 'how'
+                      ? 'bg-white/14 font-bold text-on-inverse'
+                      : 'font-medium text-on-inverse/82 hover:bg-white/10 hover:text-on-inverse'
                   }`}
-                />
-              </button>
+                >
+                  <span>{t('nav.howItWorksMenu')}</span>
+                  <ChevronDownIcon
+                    size={14}
+                    className={`transition-transform duration-150 ${
+                      openMega === 'how' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
-              <button
-                ref={coursesTriggerRef}
-                type="button"
-                aria-expanded={openMega === 'courses'}
-                aria-controls={openMega === 'courses' ? megaPanelId : undefined}
-                onMouseEnter={() => handleMegaHover('courses')}
-                onClick={() =>
-                  setOpenMega((current) =>
-                    current === 'courses' ? null : 'courses',
-                  )
-                }
-                className={`public-header-link tf-pressable inline-flex min-h-11 items-center gap-1 rounded-control px-2 py-2 text-[13px] font-bold whitespace-nowrap xl:px-2.5 xl:text-sm ${
-                  openMega === 'courses' ? 'bg-on-inverse/15' : ''
-                }`}
-              >
-                <span>{t('nav.coursesMenu')}</span>
-                <ChevronDownIcon
-                  size={15}
-                  className={`transition-transform duration-150 ${
-                    openMega === 'courses' ? 'rotate-180' : ''
+                <button
+                  ref={coursesTriggerRef}
+                  type="button"
+                  aria-expanded={openMega === 'courses'}
+                  aria-controls={openMega === 'courses' ? megaPanelId : undefined}
+                  onMouseEnter={() => handleMegaHover('courses')}
+                  onClick={() =>
+                    setOpenMega((current) =>
+                      current === 'courses' ? null : 'courses',
+                    )
+                  }
+                  className={`public-header-link public-header-trigger tf-pressable inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors xl:px-3.5 xl:text-[13.5px] ${
+                    openMega === 'courses'
+                      ? 'bg-white/14 font-bold text-on-inverse'
+                      : 'font-medium text-on-inverse/82 hover:bg-white/10 hover:text-on-inverse'
                   }`}
-                />
-              </button>
+                >
+                  <span>{t('nav.coursesMenu')}</span>
+                  <ChevronDownIcon
+                    size={14}
+                    className={`transition-transform duration-150 ${
+                      openMega === 'courses' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
-              {renderLinks('header')}
-            </nav>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 lg:hidden">
-            {status === 'authenticated' ? (
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(user?.role === 'admin' ? 'admin' : 'dashboard')
-                }
-                className="tf-pressable min-h-11 rounded-control bg-action-primary px-3.5 py-2 text-sm font-bold text-action-foreground shadow-primary hover:bg-action-hover"
-              >
-                {t('nav.dashboard')}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate('register')}
-                className="tf-pressable min-h-11 rounded-control bg-action-primary px-3.5 py-2 text-sm font-bold text-action-foreground shadow-primary hover:bg-action-hover"
-              >
-                {t('nav.register')}
-              </button>
-            )}
-            <button
-              type="button"
-              className="tf-pressable flex size-11 items-center justify-center rounded-control text-on-inverse hover:bg-on-inverse/10"
-              aria-label={t('nav.openMenu')}
-              aria-expanded={menuOpen}
-              aria-controls={menuOpen ? menuId : undefined}
-              onClick={() => setMenuOpen(true)}
-            >
-              <MenuIcon size={24} />
-            </button>
-          </div>
-
-          <div className="hidden shrink-0 items-center gap-2.5 xl:gap-3.5 lg:flex">
-            <div className="flex items-center gap-1.5 text-sm font-normal text-on-inverse/90">
-              <span className="hidden xl:inline">{t('preferences.appearance')}</span>
-              <AppearanceSelector compact />
+                {renderLinks('header')}
+              </nav>
             </div>
-            <div className="flex items-center gap-1.5 text-sm font-normal text-on-inverse/90">
-              <span className="hidden xl:inline">{t('preferences.language')}</span>
-              <LanguageSelector compact />
-            </div>
-            {status === 'authenticated' ? (
-              <>
+
+            {/* Mobile Controls */}
+            <div className="flex shrink-0 items-center gap-2 lg:hidden">
+              {status === 'authenticated' ? (
                 <button
                   type="button"
                   onClick={() =>
                     navigate(user?.role === 'admin' ? 'admin' : 'dashboard')
                   }
-                  className="tf-pressable min-h-11 rounded-control bg-action-primary px-4 py-2 text-sm font-bold text-action-foreground shadow-primary hover:bg-action-hover"
+                  className="tf-pressable min-h-9 rounded-full bg-action-primary px-4 py-1.5 text-[13px] font-bold text-action-foreground hover:bg-action-hover"
                 >
                   {t('nav.dashboard')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => signOut()}
-                  className="public-header-link tf-pressable min-h-11 rounded-control px-3 py-2 text-sm font-bold"
-                >
-                  {t('nav.logout')}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => navigate('login')}
-                  className="tf-pressable min-h-11 rounded-control border border-border-control/50 bg-surface px-4 py-2 text-sm font-bold text-ink hover:bg-subtle"
-                >
-                  {t('nav.login')}
-                </button>
+              ) : (
                 <button
                   type="button"
                   onClick={() => navigate('register')}
-                  className="tf-pressable min-h-11 rounded-control bg-action-primary px-4 py-2 text-sm font-bold text-action-foreground shadow-primary hover:bg-action-hover"
+                  className="tf-pressable min-h-9 rounded-full bg-action-primary px-4 py-1.5 text-[13px] font-bold text-action-foreground hover:bg-action-hover"
                 >
                   {t('nav.register')}
                 </button>
-              </>
-            )}
-          </div>
-        </div>
+              )}
+              <button
+                type="button"
+                className="tf-pressable flex size-9 items-center justify-center rounded-full text-on-inverse/85 hover:bg-white/10 hover:text-on-inverse"
+                aria-label={t('nav.openMenu')}
+                aria-expanded={menuOpen}
+                aria-controls={menuOpen ? menuId : undefined}
+                onClick={() => setMenuOpen(true)}
+              >
+                <MenuIcon size={20} />
+              </button>
+            </div>
 
-        {megaContent && (
-          <div
-            id={megaPanelId}
-            onMouseEnter={cancelScheduledMegaClose}
-            onMouseLeave={scheduleMegaClose}
-            className="tf-menu-panel absolute inset-x-0 top-full z-50 mx-auto hidden w-[min(1200px,calc(100vw-32px))] rounded-card border border-border-subtle bg-surface p-6 text-ink shadow-popover lg:block"
-          >
-            <div className="grid grid-cols-[270px_1px_minmax(0,1fr)] items-stretch gap-7">
-              <div className="flex flex-col justify-between gap-5">
-                <p className="m-0 font-editorial text-[30px] leading-[1.18] tracking-[-0.02em] text-ink">
-                  {megaContent.intro}
-                </p>
-                <button
-                  type="button"
-                  onClick={megaContent.onFeatured}
-                  className="tf-pressable inline-flex h-12 w-fit items-center gap-2 rounded-control border border-border-control bg-surface px-4 text-sm font-bold text-ink hover:border-learning-accent hover:bg-subtle"
-                >
-                  <span>{megaContent.featuredLabel}</span>
-                  <span aria-hidden="true">{isRTL ? '←' : '→'}</span>
-                </button>
+            {/* Desktop Right: Subtle controls + Login link + Pill primary CTA */}
+            <div className="hidden shrink-0 items-center justify-end gap-2 lg:flex xl:gap-2.5">
+              <div className="public-header-controls flex items-center gap-0.5 text-on-inverse/82">
+                <span className="sr-only">{t('preferences.appearance')}</span>
+                <AppearanceSelector compact />
+                <span className="sr-only">{t('preferences.language')}</span>
+                <LanguageSelector compact />
               </div>
 
-              <div className="bg-border-subtle" aria-hidden="true" />
+              <span className="h-4 w-px bg-white/16" aria-hidden="true" />
 
-              <div className="grid grid-cols-3 gap-4">
-                {megaContent.items.map((item) => (
+              {status === 'authenticated' ? (
+                <>
                   <button
-                    key={item.key}
                     type="button"
-                    onClick={item.onClick}
-                    className="tf-pressable flex flex-col items-start gap-3 rounded-control border border-transparent p-3.5 text-start transition-colors hover:border-border-subtle hover:bg-page"
+                    onClick={() => signOut()}
+                    className="public-header-login tf-pressable inline-flex h-9 items-center rounded-full border border-white/16 px-3.5 text-[13px] font-medium text-on-inverse/88 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-on-inverse xl:text-[13.5px]"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-12 items-center justify-center rounded-control border border-border-subtle bg-learning-soft text-learning-strong"
-                    >
-                      {item.icon}
-                    </span>
-                    <span className="text-base font-bold leading-snug text-ink">
-                      {item.title}
-                    </span>
-                    <span className="text-sm leading-relaxed text-muted">
-                      {item.description}
-                    </span>
+                    {t('nav.logout')}
                   </button>
-                ))}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(user?.role === 'admin' ? 'admin' : 'dashboard')
+                    }
+                    className="public-header-cta tf-pressable inline-flex h-9 items-center rounded-full bg-action-primary px-5 text-[13px] font-bold text-action-foreground transition-colors hover:bg-action-hover xl:text-[13.5px]"
+                  >
+                    {t('nav.dashboard')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('login')}
+                    className="public-header-login tf-pressable inline-flex h-9 items-center rounded-full border border-white/16 px-3.5 text-[13px] font-medium text-on-inverse/88 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-on-inverse xl:text-[13.5px]"
+                  >
+                    {t('nav.login')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('register')}
+                    className="public-header-cta tf-pressable inline-flex h-9 items-center rounded-full bg-action-primary px-5 text-[13px] font-bold text-action-foreground transition-colors hover:bg-action-hover xl:text-[13.5px]"
+                  >
+                    {t('nav.register')}
+                  </button>
+                </>
+              )}
             </div>
           </div>
-        )}
-      </header>
+
+          {megaContent && (
+            <div
+              id={megaPanelId}
+              onMouseEnter={cancelScheduledMegaClose}
+              onMouseLeave={scheduleMegaClose}
+              className="tf-menu-panel absolute inset-x-0 top-full z-50 mt-2.5 hidden rounded-card border border-border-subtle bg-surface p-6 text-ink shadow-popover before:absolute before:inset-x-0 before:-top-3 before:h-3 before:content-[''] lg:block"
+            >
+              <div className="grid grid-cols-[270px_1px_minmax(0,1fr)] items-stretch gap-7">
+                <div className="flex flex-col justify-between gap-5">
+                  <p className="m-0 font-editorial text-[30px] leading-[1.18] tracking-[-0.02em] text-ink">
+                    {megaContent.intro}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={megaContent.onFeatured}
+                    className="tf-pressable inline-flex h-12 w-fit items-center gap-2 rounded-control border border-border-control bg-surface px-4 text-sm font-bold text-ink hover:border-learning-accent hover:bg-subtle"
+                  >
+                    <span>{megaContent.featuredLabel}</span>
+                    <span aria-hidden="true">{isRTL ? '←' : '→'}</span>
+                  </button>
+                </div>
+
+                <div className="bg-border-subtle" aria-hidden="true" />
+
+                <div className="grid grid-cols-3 gap-4">
+                  {megaContent.items.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={item.onClick}
+                      className="tf-pressable flex flex-col items-start gap-3 rounded-control border border-transparent p-3.5 text-start transition-colors hover:border-border-subtle hover:bg-page"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="flex size-12 items-center justify-center rounded-control border border-border-subtle bg-learning-soft text-learning-strong"
+                      >
+                        {item.icon}
+                      </span>
+                      <span className="text-base font-bold leading-snug text-ink">
+                        {item.title}
+                      </span>
+                      <span className="text-sm leading-relaxed text-muted">
+                        {item.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </header>
+      </div>
 
       <Dialog
         open={menuOpen}

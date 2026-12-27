@@ -111,9 +111,34 @@ function authMessageFor(error, t) {
  * @param {string} props.caption Localized editorial serif caption.
  * @returns {import('react').ReactElement} Decorative illustration panel.
  */
+/** Minimal eye / eye-off icon rendered inside password fields. */
+function PasswordEyeIcon({ visible }) {
+  if (visible) {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+        <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+        <path d="m2 2 20 20" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 function AuthEditorialIllustration({ isRegister, caption }) {
   return (
     <aside className="auth-illustration" aria-hidden="true">
+      <div
+        key={isRegister ? 'register' : 'login'}
+        className="tf-auth-scene-enter"
+      >
       {isRegister ? (
         <svg
           viewBox="0 0 720 1024"
@@ -254,6 +279,7 @@ function AuthEditorialIllustration({ isRegister, caption }) {
         {isRegister && <span className="tf-auth-tangerine-bar" />}
         <p className="auth-art-caption">{caption}</p>
       </div>
+      </div>
     </aside>
   );
 }
@@ -382,29 +408,55 @@ export function AuthModal({
             aria-label={t('navigation.homeLabel')}
             className="auth-dialog-brand"
           >
-            <BrandLogo />
+            <BrandLogo compact />
           </Link>
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1.5 text-sm text-ink">
-              <span className="hidden sm:inline">
-                {t('preferences.appearance')}
-              </span>
-              <AppearanceSelector compact />
-            </div>
-            <div className="flex items-center gap-1.5 text-sm text-ink">
-              <span className="hidden sm:inline">
-                {t('preferences.language')}
-              </span>
-              <LanguageSelector compact />
-            </div>
+          <div className="flex items-center gap-2">
+            <LanguageSelector compact />
+            <AppearanceSelector compact />
           </div>
         </div>
 
         <div className="tf-auth-scroll-area">
           <div className="auth-dialog-body tf-auth-sheet">
+            <span className="tf-auth-sheet-accent" aria-hidden="true" />
             <span className="tf-auth-paper-rule" aria-hidden="true" />
 
+            {/* Segmented mode switcher with sliding thumb */}
+            <div
+              className="tf-auth-mode-switch"
+              data-mode={isRegister ? 'register' : 'login'}
+              role="group"
+              aria-label={t('auth.loginTitle')}
+            >
+              <span className="tf-auth-mode-thumb" aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={!isRegister}
+                onClick={() => {
+                  if (isRegister) switchMode();
+                }}
+                className="tf-auth-mode-tab"
+              >
+                {t('auth.loginAction')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={isRegister}
+                onClick={() => {
+                  if (!isRegister) switchMode();
+                }}
+                className="tf-auth-mode-tab"
+              >
+                {t('auth.registerAction')}
+              </button>
+            </div>
+
+            <div key={mode} className="tf-auth-mode-content">
             <header className="auth-introduction">
+              <span className="tf-auth-eyebrow" dir="ltr">
+                <span className="tf-auth-eyebrow-dot" aria-hidden="true" />
+                <span>{isRegister ? 'NEW LEARNER' : 'TYPEFLOW · ACCOUNT'}</span>
+              </span>
               <h2 id="auth-dialog-title">
                 {isRegister ? t('auth.registerTitle') : t('auth.loginTitle')}
               </h2>
@@ -478,13 +530,36 @@ export function AuthModal({
               </div>
 
               <div className="auth-field">
-                <div className="auth-field-heading">
-                  <label htmlFor="auth-password">
-                    {t('auth.passwordLabel')}
-                  </label>
+                <label htmlFor="auth-password">
+                  {t('auth.passwordLabel')}
+                </label>
+                <div className="tf-auth-password-wrap">
+                  <input
+                    id="auth-password"
+                    type={passwordVisible ? 'text' : 'password'}
+                    dir="ltr"
+                    autoComplete={
+                      isRegister ? 'new-password' : 'current-password'
+                    }
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={
+                      [
+                        isRegister && 'auth-password-help',
+                        errors.password && 'auth-password-error',
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    {...register('password')}
+                  />
                   <button
                     type="button"
-                    className="auth-password-toggle"
+                    className="tf-auth-eye-btn"
+                    aria-label={t(
+                      passwordVisible
+                        ? 'auth.hidePassword'
+                        : 'auth.showPassword',
+                    )}
                     aria-pressed={passwordVisible}
                     aria-controls={
                       isRegister
@@ -493,31 +568,9 @@ export function AuthModal({
                     }
                     onClick={() => setPasswordVisible((visible) => !visible)}
                   >
-                    {t(
-                      passwordVisible
-                        ? 'auth.hidePassword'
-                        : 'auth.showPassword',
-                    )}
+                    <PasswordEyeIcon visible={passwordVisible} />
                   </button>
                 </div>
-                <input
-                  id="auth-password"
-                  type={passwordVisible ? 'text' : 'password'}
-                  dir="ltr"
-                  autoComplete={
-                    isRegister ? 'new-password' : 'current-password'
-                  }
-                  aria-invalid={Boolean(errors.password)}
-                  aria-describedby={
-                    [
-                      isRegister && 'auth-password-help',
-                      errors.password && 'auth-password-error',
-                    ]
-                      .filter(Boolean)
-                      .join(' ') || undefined
-                  }
-                  {...register('password')}
-                />
                 {isRegister && (
                   <p id="auth-password-help" className="auth-field-help">
                     {t('auth.passwordHelp')}
@@ -570,7 +623,11 @@ export function AuthModal({
                     )}
                   </div>
 
-                  <div className="grid gap-4 rounded-xl border border-border-subtle bg-subtle/40 p-4">
+                  <div className="tf-auth-prefs-card">
+                    <div className="tf-auth-prefs-heading" dir="ltr">
+                      <span className="tf-auth-prefs-dot" aria-hidden="true" />
+                      <span>PROFILE &amp; LEARNING GOALS</span>
+                    </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div className="auth-field">
                         <label htmlFor="auth-username">
@@ -609,7 +666,7 @@ export function AuthModal({
                         </label>
                         <select
                           id="auth-experience-level"
-                          className="min-h-12 w-full rounded-control border border-border-control bg-surface px-3.5 text-base text-ink focus-visible:border-focus-ring"
+                          className="tf-auth-select"
                           {...register('experienceLevel')}
                         >
                           <option value="beginner">
@@ -778,7 +835,7 @@ export function AuthModal({
 
               <a
                 href={googleAuthUrl}
-                className="auth-google-btn tf-pressable inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-control border border-border-control bg-surface px-4 text-sm font-bold text-ink hover:border-learning-accent hover:bg-learning-soft hover:text-learning-strong"
+                className="auth-google-btn tf-pressable inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full border border-border-control bg-surface px-4 text-sm font-bold text-ink transition-colors hover:border-learning-accent hover:bg-learning-soft hover:text-learning-strong"
               >
                 <svg
                   width="18"
@@ -812,6 +869,7 @@ export function AuthModal({
               <button type="button" onClick={switchMode}>
                 {t(isRegister ? 'auth.switchToLogin' : 'auth.switchToRegister')}
               </button>
+            </div>
             </div>
           </div>
 

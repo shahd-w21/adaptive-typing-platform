@@ -11,18 +11,133 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { BrandLogo } from '../../components/ui/BrandLogo.jsx';
+import { FooterKeyDeck } from '../../components/layout/FooterKeyDeck.jsx';
 import { AppearanceSelector } from '../../components/controls/AppearanceSelector.jsx';
 import { LanguageSelector } from '../../components/controls/LanguageSelector.jsx';
 
+const HERO_DRILL_PHRASES = [
+  'find your flow',
+  'accuracy first',
+  'steady rhythm',
+  'eyes on screen',
+  'daily practice',
+];
+
 /**
- * Decorative home-row drill card from the Figma opening frame (node 65:356).
- * Static illustration only: never captures keystrokes or starts a session.
+ * Convert a short phrase into interactive character tokens while preserving
+ * single-word spacing as clean visual gaps.
+ *
+ * @param {string} phrase Short phrase to display in the hero preview card.
+ * @returns {Array<{ char: string, label: string, anchor: boolean, endOfWord: boolean }>}
+ */
+function buildHeroDrillTokens(phrase) {
+  const words = phrase.split(' ');
+  const tokens = [];
+
+  words.forEach((word, wordIdx) => {
+    [...word].forEach((letter, letterIdx) => {
+      const lower = letter.toLowerCase();
+      tokens.push({
+        char: lower,
+        label: letter.toUpperCase(),
+        anchor: lower === 'f' || lower === 'j',
+        endOfWord: letterIdx === word.length - 1 && wordIdx < words.length - 1,
+      });
+    });
+  });
+
+  return tokens;
+}
+
+const HERO_DRILL_LINES = HERO_DRILL_PHRASES.map(buildHeroDrillTokens);
+
+/**
+ * Check if keyboard input is targeting an editable form field so passive
+ * decorative previews never interfere with typing credentials or text.
+ *
+ * @param {EventTarget | null} target Event target element.
+ * @returns {boolean} True when key events should be ignored.
+ */
+function isEditableTarget(target) {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  return (
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    target.isContentEditable
+  );
+}
+
+/**
+ * Interactive decorative home-row drill card from the Figma opening frame
+ * (node 65:356). Visitors can press the highlighted letter on their keyboard or
+ * click the blue keycap to step the caret forward; finishing each phrase cycles
+ * to the next one. Never records logs or starts a backend session.
  *
  * @param {object} props Component properties.
  * @param {(key: string) => string} props.t Translation lookup function.
  * @returns {import('react').ReactElement} Home-row drill preview card.
  */
 function HomeRowDrillCard({ t }) {
+  const [lineIndex, setLineIndex] = useState(0);
+  const [step, setStep] = useState(0);
+  const [isPressed, setIsPressed] = useState(false);
+
+  const currentLine = HERO_DRILL_LINES[lineIndex];
+  const currentToken = currentLine[step];
+
+  const advanceStep = () => {
+    setIsPressed(true);
+    if (step + 1 >= currentLine.length) {
+      setLineIndex((prev) => (prev + 1) % HERO_DRILL_LINES.length);
+      setStep(0);
+    } else {
+      setStep((prev) => prev + 1);
+    }
+  };
+
+  useEffect(() => {
+    let releaseTimer = null;
+
+    const handleKeyDown = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || isEditableTarget(event.target)) {
+        return;
+      }
+
+      if (event.key.toLowerCase() === currentToken.char) {
+        setIsPressed(true);
+        if (step + 1 >= currentLine.length) {
+          setLineIndex((prev) => (prev + 1) % HERO_DRILL_LINES.length);
+          setStep(0);
+        } else {
+          setStep((prev) => prev + 1);
+        }
+        if (releaseTimer !== null) {
+          window.clearTimeout(releaseTimer);
+        }
+        releaseTimer = window.setTimeout(() => {
+          setIsPressed(false);
+        }, 150);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, { passive: true });
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (releaseTimer !== null) {
+        window.clearTimeout(releaseTimer);
+      }
+    };
+  }, [currentLine.length, currentToken.char, step]);
+
+  const handleCapClick = () => {
+    advanceStep();
+    window.setTimeout(() => setIsPressed(false), 150);
+  };
+
   return (
     <figure className="landing-drill" aria-label={t('landing.drillTitle')}>
       <div className="landing-drill-intro">
@@ -31,17 +146,43 @@ function HomeRowDrillCard({ t }) {
       </div>
       <div className="landing-drill-line">
         <p className="landing-drill-label">{t('landing.drillCaret')}</p>
-        <div className="landing-passage" lang="en" dir="ltr">
-          <span>{'a s d '}</span>
-          <span className="landing-drill-caret" aria-hidden="true" />
-          <span>{'f   j k l ;'}</span>
+        <div className="landing-passage landing-drill-passage--words" lang="en" dir="ltr">
+          {currentLine.map((token, idx) => (
+            <span
+              key={`${lineIndex}-${idx}-${token.char}`}
+              className={token.endOfWord ? 'landing-drill-word-end' : undefined}
+            >
+              <span
+                className={
+                  idx < step
+                    ? 'landing-drill-char landing-drill-char--done'
+                    : idx === step
+                      ? 'landing-drill-char landing-drill-char--current'
+                      : 'landing-drill-char landing-drill-char--upcoming'
+                }
+              >
+                {token.char}
+              </span>
+              {idx === step && <span className="landing-drill-caret landing-drill-caret--word" aria-hidden="true" />}
+            </span>
+          ))}
         </div>
       </div>
-      <div className="landing-drill-next" aria-hidden="true">
-        <span className="landing-drill-keycap" lang="en" dir="ltr">
-          F
-          <span className="landing-drill-keycap-ridge" />
-        </span>
+      <div className="landing-drill-next">
+        <button
+          type="button"
+          onClick={handleCapClick}
+          data-pressed={isPressed ? 'true' : undefined}
+          aria-label={`${t('landing.drillNext')}: ${currentToken.label}`}
+          className="landing-drill-keycap landing-drill-keycap--interactive"
+          lang="en"
+          dir="ltr"
+        >
+          <span>{currentToken.label}</span>
+          {currentToken.anchor && (
+            <span className="landing-drill-keycap-ridge" aria-hidden="true" />
+          )}
+        </button>
         <span className="landing-drill-next-label">{t('landing.drillNext')}</span>
       </div>
     </figure>
@@ -435,7 +576,7 @@ export function LandingPage({ onStartLearning, onLogin }) {
             src="/brand/finger-ridge-reach.svg"
             alt=""
             width="1440"
-            height="270"
+            height="326"
             decoding="async"
           />
           <span className="landing-hero-art-key" lang="en" dir="ltr">
@@ -604,14 +745,45 @@ export function LandingPage({ onStartLearning, onLogin }) {
           </a>
         </div>
         <div className="tf-landing-touch__arc-wrap" aria-hidden="true">
-          <img
-            src="/brand/figma/090e48b37e734d22.svg"
-            alt=""
-            width="1440"
-            height="192"
-            decoding="async"
+          <svg
+            preserveAspectRatio="none"
+            viewBox="0 0 1440 192"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
             className="landing-touch-art"
-          />
+          >
+            <path
+              d="M0 22C480 243.333 960 243.333 1440 22V192H0V22Z"
+              fill="var(--tf-color-bg-page)"
+            />
+            <path
+              d="M80 12C506.667 200 933.333 200 1360 12"
+              strokeWidth="1.4"
+              stroke="#A8BBD0"
+            />
+            <path
+              d="M498 23L598 6L586 111C539.333 105 510 75.6667 498 23Z"
+              fill="#145EFF"
+            />
+            <path
+              d="M688 45L830 12C838.667 68 802.333 102.333 721 115L688 45Z"
+              fill="#FF8D43"
+            />
+            <g>
+              <path
+                d="M335 66L423 96L487 109L562 107C570.667 107.667 574.333 110.333 573 115C571.667 119 566 121.667 556 123L513 127L553 130C563.333 131.333 566 134.667 562 140L507 145C489.667 145.667 471 142.667 451 136L328 95L335 66Z"
+                fill="var(--tf-color-bg-inverse)"
+                strokeWidth="2"
+                stroke="var(--tf-color-text-inverse)"
+              />
+              <path
+                d="M1092 71L996 105L922 114L859 110C851 110 847 112.667 847 118C847 122 851.667 124.667 861 126L900 131L859 132C849 133.333 845.667 136.667 849 142L907 149C927 149 945.333 146.333 962 141L1102 96L1092 71Z"
+                fill="var(--tf-color-bg-inverse)"
+                strokeWidth="2"
+                stroke="var(--tf-color-text-inverse)"
+              />
+            </g>
+          </svg>
         </div>
       </section>
 
@@ -875,7 +1047,7 @@ export function LandingPage({ onStartLearning, onLogin }) {
         </div>
       </section>
 
-      {/* Section 9: Footer / product and navigation (Figma 22:565) */}
+      {/* Section 9: Architectural Keyboard Deck Footer */}
       <footer className="landing-footer">
         <div className="tf-landing-footer__inner">
           <div className="tf-landing-footer__columns">
@@ -885,13 +1057,17 @@ export function LandingPage({ onStartLearning, onLogin }) {
                 <span>{t('landing.footerTaglineLine1')}</span>
                 <span>{t('landing.footerTaglineLine2')}</span>
               </p>
+              <FooterKeyDeck />
             </div>
 
             <nav
               aria-label={t('landing.exploreTitle')}
               className="tf-landing-footer__nav"
             >
-              <h2>{t('landing.exploreTitle')}</h2>
+              <h2>
+                <span className="tf-footer-index" aria-hidden="true">01</span>
+                {t('landing.exploreTitle')}
+              </h2>
               <a
                 href="#how-it-works"
                 onClick={focusExplanation}
@@ -917,7 +1093,10 @@ export function LandingPage({ onStartLearning, onLogin }) {
               aria-label={t('landing.footerAccountHeading')}
               className="tf-landing-footer__nav"
             >
-              <h2>{t('landing.footerAccountHeading')}</h2>
+              <h2>
+                <span className="tf-footer-index" aria-hidden="true">02</span>
+                {t('landing.footerAccountHeading')}
+              </h2>
               <button
                 type="button"
                 onClick={onStartLearning}
@@ -935,25 +1114,34 @@ export function LandingPage({ onStartLearning, onLogin }) {
               <Link to="/practice" className="tf-link-underline">
                 {t('landing.guestContinue')}
               </Link>
+              <div className="tf-landing-footer__prefs">
+                <div className="tf-landing-footer__pref-item">
+                  <AppearanceSelector compact />
+                  <span>{t('preferences.appearance')}</span>
+                </div>
+                <div className="tf-landing-footer__pref-item">
+                  <LanguageSelector compact />
+                  <span>{t('preferences.language')}</span>
+                </div>
+              </div>
             </nav>
           </div>
 
-          <div className="tf-landing-footer__divider" />
-
           <div className="tf-landing-footer__bottom">
-            <div className="tf-landing-footer__prefs">
-              <div className="tf-landing-footer__pref-item">
-                <AppearanceSelector compact />
-                <span>{t('preferences.appearance')}</span>
-              </div>
-              <div className="tf-landing-footer__pref-item">
-                <LanguageSelector compact />
-                <span>{t('preferences.language')}</span>
-              </div>
+            <div className="tf-landing-footer__legal">
+              <span className="tf-footer-badge" dir="ltr">QWERTY · EN / AR</span>
+              <p className="tf-landing-footer__status">
+                © {new Date().getFullYear()} TypeFlow · {t('landing.footerBottomStatus')}
+              </p>
             </div>
-            <p className="tf-landing-footer__status">
-              {t('landing.footerBottomStatus')}
-            </p>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="tf-footer-top-btn tf-pressable"
+            >
+              <span aria-hidden="true">↑</span>
+              <span>Back to top</span>
+            </button>
           </div>
         </div>
       </footer>

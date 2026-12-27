@@ -1,18 +1,36 @@
-// Appearance selection shares keyboard behavior with language selection.
+// One-click light/dark theme toggle using the existing preferences provider.
 import { usePreferences } from '../../context/preferences.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { SunIcon, MoonIcon, MonitorIcon } from '../ui/Icons.jsx';
-import { PreferenceMenu } from './PreferenceMenu.jsx';
+import { SunIcon, MoonIcon } from '../ui/Icons.jsx';
 
-/** Change presentation through the existing provider without replacing page state. */
+/**
+ * Toggle presentation immediately between Light and Dark without a dropdown menu.
+ *
+ * @param {object} [props] Component properties.
+ * @param {boolean} [props.compact=false] Render icon-only compact control.
+ * @returns {import('react').ReactElement} Theme toggle button.
+ */
 export function AppearanceSelector({ compact = false }) {
-  const { themePreference, setThemePreference } = usePreferences();
+  const { resolvedTheme, setThemePreference } = usePreferences();
   const { t } = useTranslation();
-  const options = [
-    { value: 'light', label: t('preferences.light'), icon: SunIcon },
-    { value: 'dark', label: t('preferences.dark'), icon: MoonIcon },
-    { value: 'system', label: t('preferences.system'), icon: MonitorIcon },
-  ];
+  const isDark = resolvedTheme === 'dark';
+  const nextTheme = isDark ? 'light' : 'dark';
+  const nextLabel = t(isDark ? 'preferences.light' : 'preferences.dark');
+  const Icon = isDark ? SunIcon : MoonIcon;
 
-  return <PreferenceMenu label={t('preferences.appearance')} options={options} value={themePreference} onChange={setThemePreference} compact={compact} />;
+  return (
+    <button
+      type="button"
+      onClick={() => setThemePreference(nextTheme)}
+      aria-label={`${t('preferences.appearance')}: ${nextLabel}`}
+      aria-pressed={isDark}
+      title={nextLabel}
+      className={`inline-flex items-center justify-center gap-2 rounded-control border border-border-control bg-surface font-bold text-ink transition-colors hover:bg-subtle ${
+        compact ? 'min-h-9 min-w-9 px-2 text-xs' : 'min-h-11 px-3 py-2 text-sm'
+      }`}
+    >
+      <Icon size={18} aria-hidden="true" />
+      {!compact && <span>{nextLabel}</span>}
+    </button>
+  );
 }
