@@ -2,16 +2,177 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=typeflow-v2" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TypeFlow — Adaptive Typing Learning Platform</title>
-    <meta name="description" content="TypeFlow teaches English touch typing on physical desktop QWERTY keyboards with adaptive practice and spaced review." />
+    <title>TypeFlow — Adaptive Touch Typing Practice for QWERTY Keyboards</title>
+    <meta
+      name="description"
+      content="Master English touch typing on physical desktop QWERTY keyboards. TypeFlow adapts every drill to your key-level accuracy, latency, and spaced review schedule."
+    />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="author" content="TypeFlow" />
+    <meta name="application-name" content="TypeFlow" />
+    <meta name="apple-mobile-web-app-title" content="TypeFlow" />
+    <meta name="theme-color" content="#FBFAF8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#10151F" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+
+    <link rel="canonical" href="https://typeflowx.vercel.app/" />
+    <link rel="alternate" hreflang="en" href="https://typeflowx.vercel.app/" />
+    <link rel="alternate" hreflang="ar" href="https://typeflowx.vercel.app/" />
+    <link rel="alternate" hreflang="x-default" href="https://typeflowx.vercel.app/" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=typeflow-v2" />
+    <link rel="apple-touch-icon" href="/brand/typeflow-logo.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph (Facebook, LinkedIn, Discord, Slack, WhatsApp) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TypeFlow" />
+    <meta
+      property="og:title"
+      content="TypeFlow — Adaptive Touch Typing Practice for QWERTY Keyboards"
+    />
+    <meta
+      property="og:description"
+      content="Master English touch typing on physical desktop QWERTY keyboards. TypeFlow adapts every drill to your key-level accuracy, latency, and spaced review schedule."
+    />
+    <meta property="og:url" content="https://typeflowx.vercel.app/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ar_AR" />
+    <meta property="og:image" content="https://typeflowx.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="TypeFlow adaptive touch typing platform with home-row QWERTY keycaps"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="TypeFlow — Adaptive Touch Typing Practice for QWERTY Keyboards"
+    />
+    <meta
+      name="twitter:description"
+      content="Master English touch typing on physical desktop QWERTY keyboards. TypeFlow adapts every drill to your key-level accuracy, latency, and spaced review schedule."
+    />
+    <meta name="twitter:image" content="https://typeflowx.vercel.app/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="TypeFlow adaptive touch typing platform with home-row QWERTY keycaps"
+    />
+
+    <!-- Static fallback structured data for crawlers that do not execute JavaScript -->
+    <script type="application/ld+json" data-typeflow-seo="true">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://typeflowx.vercel.app/#organization",
+            "name": "TypeFlow",
+            "url": "https://typeflowx.vercel.app",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://typeflowx.vercel.app/brand/typeflow-logo.png"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://typeflowx.vercel.app/#website",
+            "name": "TypeFlow",
+            "url": "https://typeflowx.vercel.app",
+            "inLanguage": ["en", "ar"],
+            "publisher": {
+              "@id": "https://typeflowx.vercel.app/#organization"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://typeflowx.vercel.app/#app",
+            "name": "TypeFlow",
+            "url": "https://typeflowx.vercel.app",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Windows, macOS, Linux (Desktop browser with physical QWERTY keyboard)",
+            "inLanguage": ["en", "ar"],
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "description": "Master English touch typing on physical desktop QWERTY keyboards. TypeFlow adapts every drill to your key-level accuracy, latency, and spaced review schedule."
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://typeflowx.vercel.app/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Can I practise on my phone?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Typing practice is designed for a computer with a physical English QWERTY keyboard. You can browse the website on a phone, but use a computer for a typing session."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do I need to take a placement test?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Placement is optional when you first start learning. You can begin with the beginner lessons instead."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does the Arabic interface include Arabic typing?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The interface supports English and Arabic. Typing exercises and the physical keyboard guide remain English."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What does a TypeFlow certificate mean?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "An Unproctored TypeFlow performance certificate records a qualifying performance under the approved test rules. It is not proof of verified identity or human input."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
     <!-- Shared UI fonts; exercise glyphs retain their separate monospace family. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;700;800&family=Open+Sans:wght@400;600;700;800&family=Source+Serif+4:wght@400&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;700;800&family=Open+Sans:wght@400;600;700;800&family=Source+Serif+4:wght@400&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
+    <noscript>
+      <div style="font-family: system-ui, sans-serif; max-width: 42rem; margin: 4rem auto; padding: 1.5rem; line-height: 1.6;">
+        <h1>TypeFlow — Adaptive Touch Typing Practice</h1>
+        <p>
+          TypeFlow teaches English touch typing on physical desktop QWERTY keyboards
+          with adaptive practice, key-level accuracy and latency tracking, and spaced review.
+          Please enable JavaScript to use the interactive typing engine.
+        </p>
+        <p>
+          <a href="/practice">Free Practice</a> ·
+          <a href="/about">About TypeFlow</a> ·
+          <a href="/privacy">Privacy &amp; How It Works</a>
+        </p>
+      </div>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

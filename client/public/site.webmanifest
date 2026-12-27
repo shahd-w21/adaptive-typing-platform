@@ -1,0 +1,28 @@
+{
+  "name": "TypeFlow — Adaptive Typing Learning Platform",
+  "short_name": "TypeFlow",
+  "description": "Learn English touch typing on physical desktop QWERTY keyboards with adaptive practice, key-level evidence, and spaced review.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#141A24",
+  "theme_color": "#10151F",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/favicon.svg?v=typeflow-v2",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/typeflow-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

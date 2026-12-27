@@ -1,0 +1,30 @@
+# TypeFlow crawler directives
+# Public marketing, documentation, and guest practice pages are indexable.
+# Private account, session, verification, and API routes are excluded.
+
+User-agent: *
+Allow: /
+Allow: /practice
+Allow: /about
+Allow: /privacy
+Allow: /how-it-works
+
+Disallow: /api/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /progress
+Disallow: /achievements
+Disallow: /profile
+Disallow: /review
+Disallow: /placement
+Disallow: /my-courses
+Disallow: /courses/
+Disallow: /practice/session
+Disallow: /typing
+Disallow: /verify-email
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://typeflowx.vercel.app/sitemap.xml

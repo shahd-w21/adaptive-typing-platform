@@ -55,6 +55,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { useTranslation } from '../i18n/useTranslation.js';
 import { useTypingSession } from '../features/typing/hooks/useTypingSession.js';
 import { SessionRecovery } from '../features/typing/components/SessionRecovery.jsx';
+import { RouteSeo } from './seo.js';
 
 const VIEW_PATHS = {
   landing: '/',
@@ -944,6 +945,7 @@ function ScrollToTop() {
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <RouteSeo />
       <ScrollToTop />
       <AppRoutes />
     </BrowserRouter>
