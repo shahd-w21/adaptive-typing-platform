@@ -82,8 +82,8 @@ test('visitor preferences are restored after account logout and account values w
   await page.getByRole('banner').getByRole('button', { name: 'تسجيل الدخول' }).click();
   const authDialog = page.getByRole('dialog');
   await authDialog.getByLabel('البريد الإلكتروني').fill(guest.email);
-  await authDialog.getByLabel('كلمة المرور').fill('Correct123');
-  await authDialog.getByRole('button', { name: 'تسجيل الدخول', exact: true }).click();
+  await authDialog.getByLabel('كلمة المرور', { exact: true }).fill('Correct123');
+  await authDialog.locator('form').getByRole('button', { name: 'تسجيل الدخول', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
@@ -100,8 +100,8 @@ test('failed account preference save announces retry and preserves unrelated pre
   await page.goto('/login');
   const authDialog = page.getByRole('dialog');
   await authDialog.getByLabel('Email Address').fill(guest.email);
-  await authDialog.getByLabel('Password').fill('Correct123');
-  await authDialog.getByRole('button', { name: 'Log in', exact: true }).click();
+  await authDialog.getByLabel('Password', { exact: true }).fill('Correct123');
+  await authDialog.locator('form').getByRole('button', { name: 'Log in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto('/profile');

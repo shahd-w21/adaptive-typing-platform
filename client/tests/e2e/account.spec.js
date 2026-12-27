@@ -77,15 +77,15 @@ test('login errors are generic, successful login shows account actions, and logo
   await page.goto('/login');
 
   await page.getByLabel('Email Address').fill('unknown@example.test');
-  await page.getByLabel('Password').fill('Wrong123');
+  await page.getByLabel('Password', { exact: true }).fill('Wrong123');
   const authDialog = page.getByRole('dialog');
-  await authDialog.getByRole('button', { name: 'Log in', exact: true }).click();
+  await authDialog.locator('form').getByRole('button', { name: 'Log in', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Email or password');
   await expect(page.getByRole('alert')).not.toContainText('unknown@example.test');
 
   await page.getByLabel('Email Address').fill(user.email);
-  await page.getByLabel('Password').fill('Correct123');
-  await authDialog.getByRole('button', { name: 'Log in', exact: true }).click();
+  await page.getByLabel('Password', { exact: true }).fill('Correct123');
+  await authDialog.locator('form').getByRole('button', { name: 'Log in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto('/');

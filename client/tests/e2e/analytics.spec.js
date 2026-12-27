@@ -117,12 +117,10 @@ test('separates learning and assessment modes, preserves window filter across ap
   await page.locator('#analytics-window').selectOption('30d');
   await expect(page.locator('#analytics-window')).toHaveValue('30d');
 
-  await page.getByRole('button', { name: /Appearance:/i }).click();
-  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await page.getByRole('button', { name: 'Appearance: Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-  await page.getByRole('button', { name: /Language:/i }).click();
-  await page.getByRole('menuitemradio', { name: 'العربية' }).click();
+  await page.getByRole('button', { name: 'Language: العربية', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
   // Reporting window selection must remain 30d after appearance/locale switches.

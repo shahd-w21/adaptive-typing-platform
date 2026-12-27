@@ -160,12 +160,10 @@ test('keeps filters intact across theme/language changes and isolates private da
   await expect(page.getByLabel('Time range')).toHaveValue('30d');
 
   // Switch appearance to Dark and language to Arabic.
-  await page.getByRole('button', { name: /Appearance:/i }).click();
-  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await page.getByRole('button', { name: 'Appearance: Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-  await page.getByRole('button', { name: /Language:/i }).click();
-  await page.getByRole('menuitemradio', { name: 'العربية' }).click();
+  await page.getByRole('button', { name: 'Language: العربية', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
   // Selected filter values must remain unchanged after theme/locale switches.

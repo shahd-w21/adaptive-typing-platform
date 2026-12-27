@@ -315,17 +315,14 @@ test('typing survives preference/viewport changes; lost submission recovers and 
   });
   // Existing controls update presentation, not assignment identity/recorded events.
   await page.getByRole('button', { name: /Large text:/i }).click();
-  await page.getByRole('button', { name: 'Appearance: Light' }).click();
-  await page.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
-  await page.getByRole('button', { name: 'Language: English' }).click();
-  await page.getByRole('menuitemradio', { name: 'العربية' }).click();
+  await page.getByRole('button', { name: 'Appearance: Dark', exact: true }).click();
+  await page.getByRole('button', { name: 'Language: العربية', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
-  // Switch back using the existing localized preference menu, not a remount.
-  await page.getByRole('button', { name: /اللغة:/ }).click();
-  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  // Switch back using the existing localized one-click toggle, not a remount.
+  await page.getByRole('button', { name: /اللغة: English/ }).click();
   await input.focus();
   await input.pressSequentially(sessionAssignment.text.slice(3), { delay: 20 });
   await expect(
