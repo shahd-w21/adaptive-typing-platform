@@ -204,8 +204,7 @@ test('public mobile header stays compact and puts labeled preferences in its nav
   const drawer = page.getByRole('dialog');
   await expect(drawer.getByText('Language', { exact: true })).toBeVisible();
   await expect(drawer.getByText('Appearance', { exact: true })).toBeVisible();
-  await drawer.getByRole('button', { name: 'Appearance: Light' }).click();
-  await drawer.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Appearance: Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   await page.keyboard.press('Escape');
@@ -239,10 +238,8 @@ test('typing assignment and entered characters survive theme, RTL and viewport c
   await page.setViewportSize({ width: 1280, height: 900 });
   const flow = await mockPracticeSession(page);
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: /^Appearance:/ }).click();
-  await page.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
-  await page.getByRole('button', { name: 'Language: English' }).click();
-  await page.getByRole('menuitemradio', { name: 'العربية', exact: true }).click();
+  await page.getByRole('button', { name: 'Appearance: Dark', exact: true }).click();
+  await page.getByRole('button', { name: 'Language: العربية', exact: true }).click();
   await page.getByRole('button', { name: 'ابدأ تدريبًا تكيفيًا' }).click();
   const input = page.getByRole('textbox', {
     name: 'حقل إدخال تمرين الكتابة',
@@ -321,26 +318,24 @@ test('admin sections and table remain reachable at 320px and increased text size
   await expect(page.getByRole('region', { name: /دليل المستخدمين/ })).toBeVisible();
 });
 
-test('preference menus support arrows, Home/End, Escape and focus return', async ({ page }) => {
+test('preference toggles switch theme and locale with keyboard activation and focus retention', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await mockApi(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Appearance: Light' }).focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitemradio', { name: 'Light' })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
+  const themeToggle = page.getByRole('button', { name: 'Appearance: Dark', exact: true });
+  await themeToggle.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('button', { name: 'Appearance: Dark' })).toBeFocused();
-  await page.getByRole('button', { name: 'Language: English' }).click();
-  await page.keyboard.press('End');
+  await expect(page.getByRole('button', { name: 'Appearance: Light', exact: true })).toBeFocused();
+
+  const langToggle = page.getByRole('button', { name: 'Language: العربية', exact: true });
+  await langToggle.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await page.getByRole('button', { name: /اللغة/ }).click();
   await expectReflow(page);
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: /اللغة/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /اللغة: English/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 });
 
 test('mobile guidance never creates an assignment', async ({ page }) => {

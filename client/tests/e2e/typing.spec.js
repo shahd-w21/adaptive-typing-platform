@@ -162,11 +162,9 @@ test('FE-30 resize below 1024px preserves buffer/assignment, pauses practice, an
     page.getByText('The timer continues while live speed is hidden.'),
   ).toBeVisible();
   await page.getByRole('button', { name: /Large text:/i }).click();
-  await page.getByRole('button', { name: /^Appearance:/ }).click();
-  await page.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
+  await page.getByRole('button', { name: 'Appearance: Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: /^Language:/ }).click();
-  await page.getByRole('menuitemradio', { name: 'العربية', exact: true }).click();
+  await page.getByRole('button', { name: 'Language: العربية', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
   // Typing input can be blurred and refocused directly without an intrusive unfocused banner.
