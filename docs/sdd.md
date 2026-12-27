@@ -2,8 +2,8 @@
 
 - **Institution:** Misr International University — Fall 2026
 - **Prepared by:** Shahd Waleed Samy, Mahmoud Sayed, Giovanni Emil, Jonathan Amir, Merna Husam
-- **Version:** 2.0 (v2 Production Baseline — 18 December 2026)
-- **Primary Sources:** [SRS v1.5](srs.md), [Decision 0014](decisions.md#0014), [Architecture](architecture.md), [System Diagrams](diagrams.md), [`server/prisma/schema.prisma`](../server/prisma/schema.prisma)
+- **Version:** 2.0 (v2 Production Baseline — 18 December 2026; updated 28 December 2026)
+- **Primary Sources:** [SRS v1.5](srs.md), [Decision 0014](decisions.md#0014), [Architecture](architecture.md), [System Diagrams](diagrams.md), [Deployment & SEO](deployment.md), [`server/prisma/schema.prisma`](../server/prisma/schema.prisma)
 - **Submission PDF:** [`docs/TypeFlow-SDD-v2.pdf`](TypeFlow-SDD-v2.pdf)
 
 ---
@@ -101,4 +101,4 @@ Live rendered screenshots of the Landing Page (`/`), Login with Google OAuth (`/
 
 ## 6. Testing design
 
-All **293 unit tests** across 45 test files (`npm test`) pass alongside ESLint (`npm run lint`), content-bundle validation (`npm run content:validate`), guarded PostgreSQL integration tests (`npm run test:integration`), and Playwright E2E browser suites. See Section 6 of [`docs/TypeFlow-SDD-v2.pdf`](TypeFlow-SDD-v2.pdf) for the full `UT-01` – `UT-12` unit test case table and SRS traceability matrix.
+All **299 unit tests** (`npm test`, including SEO and design-parity suites) pass alongside ESLint (`npm run lint`), content-bundle validation (`npm run content:validate`), guarded PostgreSQL integration tests (`npm run test:integration`), **1,270/1,270** EN/AR translation parity, and Playwright E2E browser suites. See Section 6 of [`docs/TypeFlow-SDD-v2.pdf`](TypeFlow-SDD-v2.pdf) for the full `UT-01` – `UT-12` unit test case table and SRS traceability matrix, and [deployment.md](deployment.md) for live Neon/Vercel, OAuth, SMTP, LLM, SEO, and troubleshooting details.

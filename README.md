@@ -2,7 +2,7 @@
 
 An adaptive typing tutor built by a five-person university team. JavaScript, React, Tailwind CSS, Express and PostgreSQL/Prisma. Student and Admin roles; English typing on physical QWERTY keyboards, with English/Arabic interface and Light/Dark appearance.
 
-**Project status (v2 Production Baseline — 18 December 2026):** Full-stack React 19 + Tailwind CSS SPA wired to the Express/Prisma PostgreSQL API (`server/src/`) and shared Zod/metric contracts (`packages/shared/`), supporting local auth with SMTP verification, Google OAuth 2.0 + OIDC PKCE, Guest Practice, versioned Courses, adaptive Practice & Spaced Review, unified `/progress`, gamification, and Admin Users/Courses/Audit tools. Verified with **293 unit tests**, PostgreSQL integration tests, Playwright E2E specs, and GitHub Actions CI. See the [Software Design Document (SDD)](docs/sdd.md) ([PDF](docs/TypeFlow-SDD-v2.pdf)) and [System Diagrams](docs/diagrams.md).
+**Project status (v2 Production Baseline — 28 December 2026):** Live on Vercel ([typeflowx.vercel.app](https://typeflowx.vercel.app)) + Neon PostgreSQL (`6` published courses synced, `26/26` lessons with curated text). Full-stack React 19 + Tailwind CSS SPA wired to the Express/Prisma PostgreSQL API (`server/src/`) and shared Zod/metric contracts (`packages/shared/`), supporting local auth with SMTP verification, Google OAuth 2.0 + OIDC PKCE, Guest Practice, versioned Courses, adaptive Practice & Spaced Review, unified `/progress`, gamification, Admin Users/Courses/Audit tools, full bilingual SEO (`sitemap.xml` accepted in Google Search Console), floating pill navigation, one-click Light/Dark & EN/AR toggles (`1,270/1,270` key parity), and a single-screen Typing Studio. Verified with **299 unit tests**, PostgreSQL integration tests, Playwright E2E specs, and GitHub Actions CI. See the [Deployment, Integrations & SEO Guide](docs/deployment.md), [Software Design Document (SDD)](docs/sdd.md) ([PDF](docs/TypeFlow-SDD-v2.pdf)), and [System Diagrams](docs/diagrams.md).
 
 ## Quick start
 
@@ -209,6 +209,7 @@ Frontend styling uses Tailwind CSS through the Vite plugin. Put component styles
 | First clone and everyday commands | This README |
 | Software Design Document (plan, design patterns, diagrams, data design, UI, unit tests) | [SDD](docs/sdd.md) · [SDD PDF](docs/TypeFlow-SDD-v2.pdf) |
 | UML Activity, Sequence, Class and ERD diagrams | [System diagrams](docs/diagrams.md) |
+| Production deployment (Neon, Vercel, OAuth, SMTP, LLM, SEO, Troubleshooting) | [Deployment](docs/deployment.md) |
 | PostgreSQL, environment, migrations or troubleshooting | [Development](docs/development.md) |
 | Team workflow, AI task prompts and Figma handoff | [Contributing](docs/contributing.md) |
 | Five-developer frontend sprint, backend roadmap and schema-change tasks | [Project plan](docs/project-plan.md) |

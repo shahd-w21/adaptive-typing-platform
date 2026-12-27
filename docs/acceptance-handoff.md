@@ -1,8 +1,11 @@
 # TypeFlow Full-Product Acceptance & Academic Handoff (BE-25)
 
-**Date:** 13 December 2026  
-**Scope:** Full-product verification against real Express + PostgreSQL (`typeflow_test`), reproducible simulation (`be23-sim-v1`), `SYS-1`–`SYS-64` traceability matrix, 5-reviewer core demo script, translation/responsive review, and explicit unresolved release blockers.  
-**Honesty rule:** Only endpoints and workflows backed by live automated execution on this branch are labelled **Verified**. Unmerged branch work, fixture-only UI views, and unexecuted production/human checks are explicitly marked as **Unresolved / Release Blocker**.
+**Date:** 13 December 2026 (status notes updated 28 December 2026)
+
+**Scope:** Historical BE-25 full-product verification against real Express + PostgreSQL (`typeflow_test`), reproducible simulation (`be23-sim-v1`), `SYS-1`–`SYS-64` traceability matrix, and 5-reviewer core demo script.
+
+**Current production note:** Since this 13 December snapshot, Community Forum (`SYS-39–40`), Timed Tests (`SYS-36`), and Certificates were retired under [Decision 0014](decisions.md#0014); Google OAuth 2.0, Guest Practice, unified `/progress`, live Admin Audit Log, UI redesign, full SEO + Search Console, and Neon/Vercel deployment went live (see [deployment.md](deployment.md) and [current-state.md](context/current-state.md)). Current automated counts are **299/299 unit tests** and **1,270/1,270 EN/AR leaf-key parity** (0 missing keys).
+**Honesty rule:** Only endpoints and workflows backed by live automated execution are labelled **Verified**. Unexecuted production/human checks are explicitly marked as **Unresolved / Release Blocker**.
 
 ---
 
@@ -20,9 +23,9 @@
 
 ### Explicit Unresolved Release Blockers on This Branch
 
-1. **BE-24 (Deployment hardening, 200-user load benchmark, live PostgreSQL backup/restore drill & release runbook — SRS §10.1/§10.3):** Not yet merged/executed on a reference deployment host.
+1. **Load benchmark & backup/restore drill (SRS §10.1/§10.3):** Neon + Vercel deployment is now live ([deployment.md](deployment.md)), but a formal 200-user load benchmark and timed PostgreSQL backup/restore drill remain unexecuted.
 2. **Human volunteer usability pilot (SRS §15):** Protocol documented in [evaluation.md](evaluation.md#4-consented-volunteer-usability-pilot-protocol--status); 0 live human participants executed.
-3. **Arabic dictionary completeness & native review (SRS §10.5 / `SYS-54`):** Automated audit found **1,020** leaf keys in `client/src/i18n/dictionaries/en.json` vs **963** in `ar.json` (**58 keys** currently fall back to English, mostly `typing.mode_*`/`title_*`/`description_*`, `results.*`, `dashboard.mode_*`, `learningPath.*`; `ar.json` also has 1 extra key `test.consent`).
+3. **Arabic dictionary review (SRS §10.5 / `SYS-54`):** Leaf-key parity is now **1,270 / 1,270** (0 missing keys in `ar.json` as of 28 December 2026); native wording review remains recommended.
 4. **Cross-browser & assistive-tech acceptance (SRS §10.2):** Automated browser checks run in Chrome only; Edge, Firefox, and human screen-reader verification remain open.
 
 ---

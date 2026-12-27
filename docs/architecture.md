@@ -16,17 +16,21 @@ typeflow/
 │   └── shared/
 ├── docs/
 │   ├── srs.md
-│   ├── context/current-state.md    # short phase/task handoff
+│   ├── sdd.md                      # Software Design Document (with TypeFlow-SDD-v2.pdf)
+│   ├── diagrams.md                 # UML Activity, Sequence, Class and ERD diagrams
+│   ├── context/current-state.md    # short live status & open work
 │   ├── architecture.md
-│   ├── development.md              # PostgreSQL, environment and migrations
-│   ├── api-contract.md              # draft; agreed at phase boundaries
-│   ├── testing.md                   # verification and evaluation guide
+│   ├── deployment.md               # Neon, Vercel, OAuth, SMTP, LLM, SEO & troubleshooting
+│   ├── development.md              # local Docker PostgreSQL, environment and migrations
+│   ├── api-contract.md
+│   ├── testing.md                  # verification and evaluation guide
+│   ├── acceptance-handoff.md       # BE-25 traceability matrix & demo walkthrough
+│   ├── evaluation.md               # adaptive vs fixed simulation report
 │   ├── content-guide.md
 │   ├── security.md
 │   ├── contributing.md
-│   ├── project-plan.md             # frontend-first five-developer delivery backlog
-│   ├── jira-backlog.json            # generated planning manifest; no issue creation implied
-│   └── decisions.md                # history, open questions and record template
+│   ├── project-plan.md
+│   └── decisions.md                # decision log, open questions and record template
 ├── AGENTS.md                       # concise repository-wide agent guidance
 ├── DESIGN.md                       # visual implementation reference and Figma frame index
 ├── .github/
@@ -793,7 +797,7 @@ The LLM supplies text only. It cannot award XP, unlock lessons or score sessions
 | --- | --- | --- |
 | Admin management | Form → validated role/CSRF-protected write → update + audit → refresh admin queries | [admin/routes.js](../server/src/modules/admin/routes.js), [admin/service.js](../server/src/modules/admin/service.js): reserved. Current real probe is [routes.js](../server/src/routes.js), createRoutes() /admin/ping handler |
 | Analytics | Defined database aggregate → protected DTO → query → chart/table | [analytics/service.js](../server/src/modules/analytics/service.js): reserved; definitions/access scope need agreement |
-| Forum | Input → permission/content validation → persistence → safe text rendering | [forum/routes.js](../server/src/modules/forum/routes.js), [forum/service.js](../server/src/modules/forum/service.js): reserved; current screen uses samples |
+| Forum | Input → permission/content validation → persistence → safe text rendering | Retired under [Decision 0014](decisions.md#0014) (removed in v2 cleanup) |
 | Account email | Persist token hash → SMTP → user follows link → consume token | [auth/service.js](../server/src/modules/auth/service.js): emailLink(), consumeToken(); [mailer/index.js](../server/src/integrations/mailer/index.js): createMailer() — implemented |
 
 Do not invent function names or mounted endpoints for reserved files. Future integration failures must not erase a committed result or duplicate an award on retry.

@@ -268,7 +268,7 @@ Defects found and corrected during FE-03: missing phone public navigation, drawe
 
 ## FE-08 forum browser checks
 
-Run `npm run build` before `npm run test:ui --workspace=client`. The browser config now includes [forum checks](../client/tests/e2e/forum.spec.js) alongside the preserved FE-03 suite. Tests use the isolated Vite origin on port 5174, a test-only [forum entry](../client/tests/fixtures/forum.html), disposable adapters and intercepted authentication/preferences. One test starts the built production app on port 5175 to verify that the forum fails closed without a real API; both ports must be free. No real forum endpoint or developer database is used.
+Run `npm run build` before `npm run test:ui --workspace=client`. The historical FE-08 browser config referenced `client/tests/e2e/forum.spec.js` and `client/tests/fixtures/forum.html` before Community Forum was retired under [Decision 0014](decisions.md#0014). Tests use the isolated Vite origin on port 5174, disposable adapters and intercepted authentication/preferences.
 
 Coverage includes list loading/error/retry and empty state; list/reply pagination; empty threads; create and reply drafts retained across failed/lost responses and deduplicated retries; literal HTML/script-like text and mixed authored languages; owner-only single accepted-answer replacement and retry; reporting without browser hiding; explicit read-only DTOs; unavailable/hidden detail and hidden/deleted replies; English/Arabic, Light/Dark, 320px/1280px, axe checks, keyboard entry/dialog focus, and 200% text reflow. The existing FE-03 test still checks active English/LTR typing state across appearance, locale and viewport changes.
 
@@ -400,3 +400,11 @@ Playwright acceptance suites added for course discovery/paths and admin course a
 - **Admin Authoring & Publication:** [client/tests/e2e/course-authoring.spec.js](../client/tests/e2e/course-authoring.spec.js) (admin role guard, draft metadata/unit/lesson authoring, Novice/Experienced preview without rewards, immutable publication confirmation, successor draft branching, `409` stale-edit conflict recovery, and dark mode axe checks).
 - **Manual Fixture Runner:** Interactive review harness at `client/tests/fixtures/courses.html` (`npm run dev:client` ➔ `/tests/fixtures/courses.html`).
 - **Verification Status:** Unit & contract tests in [server/tests/unit/courses.test.js](../server/tests/unit/courses.test.js) and [server/tests/unit/admin-courses.test.js](../server/tests/unit/admin-courses.test.js) run via `npm test`, covering `validateCourseGraph` (cycles, unreachable nodes, impossible fallbacks), schema validation, concurrency conflicts, and publication transitions. Browser checks use development fixtures and intercepted `/api/v1/**` responses; real PostgreSQL persistence and live backend integration remain deferred to `BE-11`, `BE-12`, `BE-14`, and `BE-15`.
+
+## Current Verification Snapshot — 28 December 2026
+
+- **Unit tests (`npm test`):** **299 / 299 passed** (includes `client/tests/unit/seo.test.js` — 4 tests — and `client/tests/unit/design-parity.test.js` — 5 tests).
+- **Client lint & build:** `npm run lint --workspace=client` (0 errors) and `npm run build --workspace=client` passed.
+- **EN/AR dictionary parity:** **1,270 / 1,270** leaf keys matched (`0` missing in `ar.json`, `0` extra).
+- **Playwright E2E updates:** Updated strict-mode `Password` / `Log in` selectors and replaced removed `menuitemradio` dropdown clicks with one-click theme/locale toggle buttons across `account.spec.js`, `analytics.spec.js`, `dashboard-session.spec.js`, `preferences.spec.js`, `progress.spec.js`, `shared-ui.spec.js`, and `typing.spec.js` (commits `08a781a`, `5482e87`).
+- **Live deployment & SEO smoke status:** Recorded in [deployment.md](deployment.md).

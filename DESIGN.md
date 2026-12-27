@@ -11,11 +11,11 @@ The [SRS](docs/srs.md) owns behaviour. Use [architecture](docs/architecture.md) 
 - Every screen uses the Light/Dark token modes below. Desktop and mobile page variants share the same features and preferences; phone typing entry points show desktop guidance.
 - Student and Admin are the only account roles. Visitors can also browse public courses, try desktop guest practice, view their guest result, and access account pages.
 - The core journey is assigned text → typing → server-scored official result → updated evidence → explained next activity.
-- Structured lessons, adaptive practice, spaced review, placement and tests share one typing experience with mode-specific controls.
+- Structured lessons, adaptive practice, spaced review, and placement share one typing experience with mode-specific controls (Timed Tests and Community Forum retired under [Decision 0014](docs/decisions.md#0014)).
 - Raw accuracy drives progression. Distinguish it from final accuracy and distinguish provisional metrics from official results.
 - Numerical scoring, mastery, adaptation and review rules stay in SRS sections 8–9. Do not invent thresholds or repeat them as a second configuration source.
 - Curriculum groups, target defaults/range, and reward formulas/goal units remain TBD. Bind values to approved configuration later; label examples in Figma **Sample data / policy pending**.
-- Preserve required forum, preferences and administration. No teacher/class, Google sign-in, leaderboard, multiplayer, payment, lives/hearts or virtual-currency features belong in this brief.
+- Google OAuth 2.0 + OIDC PKCE sign-in is active (`SYS-65`). No teacher/class, leaderboard, multiplayer, payment, lives/hearts or virtual-currency features belong in this brief (Community Forum and Timed Tests were retired under [Decision 0014](docs/decisions.md#0014)).
 
 ### 1.1 How to implement a screen
 

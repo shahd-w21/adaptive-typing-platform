@@ -332,6 +332,8 @@ Verified on 22 October 2026 before the seed password change: two `npm run db:see
 
 ## Production deployment (Neon + Vercel)
 
+> For the complete live production runbook — including the `client/vercel.json` `/api/:path*` proxy, Google OAuth 2.0 callback & cookie setup, SMTP email delivery, LLM model/fallback rules, SEO & Google Search Console, Neon course sync, and full troubleshooting table — see [deployment.md](deployment.md).
+
 - **Database:** use Neon's pooled connection string for the API's `DATABASE_URL`. Run migrations with the direct (non-pooled) connection string and Prisma's production-safe deploy command; do not run `migrate dev`, `migrate reset`, or `db push` against Neon. The Prisma CLI prefers `DIRECT_DATABASE_URL` when set, so a gitignored `server/.env.production` can hold `NODE_ENV=production`, pooled `DATABASE_URL`, and direct `DIRECT_DATABASE_URL` for local production-mode commands. Teammates can start from the tracked `server/.env.production.example` template and copy it to the gitignored `server/.env.production` locally. Without that file, override the shell variable:
 
   ```powershell
