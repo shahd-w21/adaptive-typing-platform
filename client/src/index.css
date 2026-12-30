@@ -5817,6 +5817,12 @@ footer.border-t {
    Figma 02 Log in (node 4:3) & 03 Register (node 4:4) — Split screen & sheet
    ========================================================================== */
 
+.auth-dialog::backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--tf-color-bg-inverse);
+}
+
 .auth-dialog .auth-illustration {
   padding: 0;
   gap: 0;
@@ -5824,6 +5830,10 @@ footer.border-t {
   justify-content: flex-end;
   background-color: var(--tf-color-bg-inverse);
   color: #F5F3F0;
+  /* Isolate complex SVG + embedded images on a static GPU layer so scrolling the
+     sibling form panel never triggers repaints of the illustration column. */
+  contain: strict;
+  transform: translateZ(0);
 }
 
 .auth-dialog .auth-illustration::after {
@@ -5886,13 +5896,18 @@ footer.border-t {
     color-mix(in srgb, var(--tf-color-learning-accent) 7%, transparent) 0%,
     transparent 55%
   );
+  overscroll-behavior: contain;
+  will-change: scroll-position;
+  contain: layout style paint;
 }
 
 .auth-dialog .auth-panel-header {
   min-height: 72px;
   border-block-end: 1px solid var(--tf-color-border-subtle);
-  background-color: color-mix(in srgb, var(--tf-color-bg-surface) 92%, transparent);
-  backdrop-filter: blur(12px);
+  background-color: var(--tf-color-bg-surface);
+  /* Solid surface avoids per-frame Chromium backdrop-filter recompositing on scroll. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .tf-auth-scroll-area {
