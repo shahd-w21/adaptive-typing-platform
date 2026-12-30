@@ -205,23 +205,23 @@ export function StudentShell({
       {/* Main Content Area */}
       <div className="flex min-h-0 flex-1 flex-col min-w-0 bg-surface">
         {/* Seamless Top Header */}
-        <header className="site-header sticky top-0 z-30 flex min-h-[var(--header-height)] flex-wrap items-center justify-between gap-3 bg-surface/95 px-3 py-2 backdrop-blur-xl max-lg:border-b max-lg:border-border-subtle sm:flex-nowrap sm:px-6">
+        <header className="site-header sticky top-0 z-30 flex min-h-[60px] flex-nowrap items-center justify-between gap-2 bg-surface/95 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl max-lg:border-b max-lg:border-border-subtle sm:min-h-[var(--header-height)] sm:gap-3 sm:px-6">
           {/* Mobile Menu Trigger + Desktop Active Context */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-nowrap items-center gap-2">
             <button
               type="button"
-              className="flex size-11 shrink-0 items-center justify-center rounded-control border border-border-subtle bg-page/60 text-ink hover:bg-subtle lg:hidden"
+              className="flex size-10 shrink-0 items-center justify-center rounded-control border border-border-subtle bg-page/60 text-ink hover:bg-subtle sm:size-11 lg:hidden"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label={t("nav.openMenu")}
               aria-expanded={mobileDrawerOpen}
               aria-controls={navigationId}
             >
-              <MenuIcon size={22} />
+              <MenuIcon size={20} />
             </button>
             <Link
               to="/"
               aria-label={t("navigation.homeLabel")}
-              className="min-w-0 lg:hidden"
+              className="min-w-0 shrink truncate lg:hidden"
             >
               <BrandLogo compact />
             </Link>
@@ -250,7 +250,7 @@ export function StudentShell({
           </div>
 
           {/* Right Controls & Quick Profile */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => onNavigate("profile")}
@@ -261,7 +261,7 @@ export function StudentShell({
               </span>
               <span className="max-w-32 truncate">{displayName}</span>
             </button>
-            <div className="flex items-center gap-1.5 rounded-full border border-border-subtle bg-page/70 p-1">
+            <div className="flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-page/70 p-0.5 sm:gap-1.5 sm:p-1">
               <LanguageSelector compact />
               <AppearanceSelector compact />
             </div>
@@ -287,15 +287,16 @@ export function StudentShell({
         onClose={() => setMobileDrawerOpen(false)}
         id={navigationId}
         label={navigationLabel}
-        className="m-0 me-auto h-dvh w-[min(20rem,90vw)] p-4"
+        className="tf-drawer m-0 me-auto h-dvh w-[min(21rem,88vw)] rounded-none border-0 border-e border-border-subtle p-0"
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className="flex h-full flex-col p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
           <Link
             to="/"
             aria-label={t("navigation.homeLabel")}
             className="shrink-0"
           >
-            <BrandLogo />
+            <BrandLogo compact />
           </Link>
           <button
             type="button"
@@ -306,8 +307,8 @@ export function StudentShell({
             <XIcon size={19} />
           </button>
         </div>
-        <nav aria-label={navigationLabel}>{renderNav()}</nav>
-        <div className="mt-5 flex flex-col gap-3 border-t border-border-subtle pt-4">
+        <nav aria-label={navigationLabel} className="flex-1 overflow-y-auto">{renderNav()}</nav>
+        <div className="mt-auto flex flex-col gap-2 border-t border-border-subtle pt-4">
           <button
             type="button"
             onClick={() => {
@@ -330,6 +331,7 @@ export function StudentShell({
               {t("nav.logout")}
             </button>
           )}
+        </div>
         </div>
       </Dialog>
     </div>

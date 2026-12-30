@@ -3575,20 +3575,21 @@ footer.border-t {
   display: none;
 }
 
-/* Full-bleed illustration with top extensions reaching the viewport corners behind the floating pill navbar. */
+/* Full-bleed illustration locked to LTR so the engraved F key never shifts in Arabic. */
 .landing-hero-art {
   position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
   height: 326px;
+  direction: ltr;
   overflow: hidden;
   pointer-events: none;
 }
 
 .landing-hero-art img {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 50%;
+  top: 0;
+  left: 50%;
   width: 100%;
   min-width: 1440px;
   max-width: none;
@@ -3596,15 +3597,11 @@ footer.border-t {
   transform: translateX(-50%);
 }
 
-[dir="rtl"] .landing-hero-art img {
-  transform: translateX(50%);
-}
-
-/* Legend printed on the illustrated keycap, shifted +56px to match the extended SVG viewBox. */
+/* Legend printed on the illustrated keycap, locked in physical LTR coords matching the SVG. */
 .landing-hero-art-key {
   position: absolute;
-  inset-block-start: 110px;
-  inset-inline-start: calc(50% - 10px);
+  top: 110px;
+  left: calc(50% - 10px);
   width: 75px;
   color: var(--tf-color-text-inverse);
   font-family: var(--tf-font-mono);
@@ -3612,12 +3609,6 @@ footer.border-t {
   line-height: 60px;
   transform: rotate(-7deg);
   transform-origin: left center;
-}
-
-[dir="rtl"] .landing-hero-art-key {
-  inset-inline-start: auto;
-  inset-inline-end: calc(50% - 10px);
-  transform-origin: right center;
 }
 
 .landing-page .landing-hero-copy {
@@ -6524,5 +6515,593 @@ footer.border-t {
   .tf-key-evidence-sheet__keycap,
   .landing-hero-art-key {
     animation: none;
+  }
+}
+
+/* ==========================================================================
+   Mobile & Narrow-Viewport Polish (320px -> 900px, LTR & RTL)
+   Keeps desktop visuals untouched while fixing cramped auth strips, giant
+   hero gaps, asymmetrical drill/keydeck wrapping, and iOS input auto-zoom.
+   ========================================================================== */
+
+.landing-page {
+  overflow-x: clip;
+}
+
+#how-it-works,
+#course-preview,
+#questions {
+  scroll-margin-top: 84px;
+}
+
+@media (max-width: 900px) {
+  .landing-page .landing-hero {
+    min-height: auto;
+    padding: 232px 20px 44px;
+  }
+
+  .landing-hero-art {
+    inset-block-start: 52px;
+    height: 204px;
+    opacity: 0.92;
+  }
+
+  .landing-hero-art img {
+    min-width: 900px;
+    height: 204px;
+  }
+
+  .landing-hero-art-key {
+    top: 69px;
+    left: calc(50% - 6px);
+    width: 48px;
+    font-size: 35px;
+    line-height: 38px;
+  }
+
+  /* Clean mobile auth layout: no cramped SVG strip, sticky top bar, no top clipping */
+  .auth-dialog {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow-y: auto;
+  }
+
+  .auth-dialog .auth-illustration {
+    min-height: 112px;
+    justify-content: center;
+  }
+
+  .auth-dialog .auth-illustration::after {
+    height: 100%;
+  }
+
+  .tf-auth-caption-wrap {
+    padding: 20px 24px 18px;
+  }
+
+  .auth-dialog .auth-art-caption {
+    font-size: clamp(1.45rem, 4.2vw, 1.9rem);
+    line-height: 1.15;
+  }
+
+  .auth-dialog .auth-panel {
+    min-height: 0;
+  }
+
+  .auth-dialog .auth-panel-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    min-height: 58px;
+    padding: 8px 16px;
+    padding-inline-end: 64px;
+    gap: 8px;
+  }
+
+  .auth-close {
+    position: fixed;
+    inset-block-start: max(9px, env(safe-area-inset-top));
+    inset-inline-end: 10px;
+    z-index: 20;
+    width: 40px;
+    height: 40px;
+  }
+
+  .tf-auth-scroll-area {
+    justify-content: flex-start;
+    padding: 20px 16px max(32px, env(safe-area-inset-bottom));
+  }
+
+  .auth-dialog input,
+  .auth-dialog select,
+  .auth-dialog textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-page .landing-hero {
+    padding: 214px 16px 38px;
+  }
+
+  .landing-hero-art {
+    inset-block-start: 56px;
+    height: 154px;
+    opacity: 0.9;
+  }
+
+  .landing-hero-art img {
+    min-width: 680px;
+    height: 154px;
+  }
+
+  .landing-hero-art-key {
+    display: block;
+    top: 52px;
+    left: calc(50% - 5px);
+    width: 36px;
+    font-size: 26px;
+    line-height: 29px;
+  }
+
+  .landing-page .landing-hero h1 {
+    font-size: clamp(2.05rem, 9.6vw, 2.9rem);
+    line-height: 1.08;
+  }
+
+  .landing-page .landing-hero .landing-lead {
+    margin-block-start: 12px;
+    font-size: 15.5px;
+    line-height: 1.55;
+  }
+
+  .landing-page .landing-hero .landing-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    max-width: 340px;
+    margin-block-start: 20px;
+  }
+
+  .landing-page .landing-hero .landing-primary,
+  .landing-page .landing-hero .landing-secondary {
+    width: 100%;
+    max-width: none;
+    justify-content: center;
+  }
+
+  /* Clean single-column RTL-safe interactive drill card on phones */
+  .landing-drill {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px 16px 20px;
+    margin-block-start: 22px;
+  }
+
+  .landing-drill-intro {
+    padding: 0;
+    text-align: center;
+  }
+
+  .landing-drill-intro::after {
+    display: none;
+  }
+
+  .landing-drill-title {
+    font-size: 18px;
+    line-height: 26px;
+  }
+
+  .landing-drill-meta {
+    margin-block-start: 4px;
+    font-size: 13px;
+  }
+
+  .landing-drill-line {
+    padding: 12px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--tf-color-text-inverse) 5%, transparent);
+    text-align: center;
+    overflow-x: auto;
+  }
+
+  .landing-drill .landing-passage {
+    margin-block-start: 6px;
+    font-size: clamp(1.1rem, 5.4vw, 1.55rem);
+    line-height: 1.45;
+  }
+
+  .landing-drill-caret {
+    height: 1.45em;
+  }
+
+  .landing-drill-caret::after {
+    inset-block-start: 0.14em;
+    height: 1.15em;
+  }
+
+  .landing-drill-next {
+    flex-direction: row;
+    justify-content: center;
+    gap: 12px;
+    padding-block-start: 0;
+  }
+
+  .landing-drill-keycap {
+    width: 48px;
+    height: 48px;
+    font-size: 19px;
+    line-height: 24px;
+  }
+
+  .landing-drill-keycap-ridge {
+    inset-block-end: 8px;
+    width: 18px;
+  }
+
+  .landing-drill-next-label {
+    margin-block-start: 0;
+  }
+
+  /* Symmetrical 4x2 mobile keycap rail with comfortable 44px touch targets */
+  .tf-keydeck__rail {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    max-width: 300px;
+  }
+
+  .tf-keydeck__cap {
+    width: 100%;
+    height: 44px;
+  }
+
+  /* Hide the squeezed side illustration entirely on phones so Login/Register opens straight to the form */
+  .auth-dialog .auth-illustration {
+    display: none;
+  }
+
+  .auth-dialog .auth-panel-header {
+    padding: 8px 12px;
+    padding-inline-end: 58px;
+    padding-block-start: max(8px, env(safe-area-inset-top));
+  }
+
+  .auth-dialog .auth-panel-header .brand-logo__mark {
+    width: 26px;
+    height: 26px;
+  }
+
+  .auth-dialog .auth-panel-header .brand-logo__wordmark {
+    font-size: 1.05rem;
+  }
+
+  .tf-auth-scroll-area {
+    padding: 14px 12px max(28px, env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+
+  .auth-dialog .tf-auth-sheet {
+    padding: 20px 16px 22px;
+    padding-inline-start: 16px;
+    border-radius: 18px;
+    box-shadow: var(--tf-shadow-card);
+  }
+
+  .tf-auth-paper-rule {
+    display: none;
+  }
+
+  .auth-introduction h2 {
+    font-size: 24px;
+    line-height: 1.18;
+  }
+
+  .tf-auth-guest-btn {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 400px) {
+  .public-site-header .brand-logo__mark {
+    width: 24px;
+    height: 24px;
+  }
+
+  .public-site-header .brand-logo__wordmark {
+    font-size: 1rem;
+  }
+
+  .auth-dialog .tf-auth-sheet {
+    border-radius: 14px;
+    padding: 18px 14px 20px;
+    padding-inline-start: 14px;
+  }
+}
+
+/* ==========================================================================
+   Smooth Sliding Mobile Drawer (Left in English LTR · Right in Arabic RTL)
+   ========================================================================== */
+
+@keyframes tf-drawer-in-left {
+  from {
+    transform: translateX(-100%);
+    opacity: 0.86;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes tf-drawer-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0.86;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes tf-drawer-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+dialog.tf-drawer {
+  left: 0;
+  right: auto;
+  margin: 0;
+  box-shadow: 0 24px 64px -12px rgba(8, 12, 20, 0.34);
+}
+
+[dir="rtl"] dialog.tf-drawer {
+  left: auto;
+  right: 0;
+}
+
+dialog.tf-drawer[open] {
+  animation: tf-drawer-in-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[dir="rtl"] dialog.tf-drawer[open] {
+  animation: tf-drawer-in-right 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+dialog.tf-drawer[open]::backdrop {
+  animation: tf-drawer-backdrop-in 240ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.tf-drawer[open],
+  dialog.tf-drawer[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Clean Mobile Footer (2-column nav, hides desktop keydeck on phones)
+   ========================================================================== */
+
+@media (max-width: 1024px) {
+  .tf-landing-footer__inner {
+    gap: 28px;
+    text-align: start;
+  }
+
+  .tf-landing-footer__columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: start;
+    gap: 28px 20px;
+    width: 100%;
+  }
+
+  .tf-landing-footer__brand {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+    text-align: start;
+    gap: 12px;
+    padding-block-end: 20px;
+    border-block-end: 1px solid color-mix(in srgb, var(--tf-color-text-inverse) 12%, transparent);
+    width: 100%;
+  }
+
+  .tf-landing-footer__tagline {
+    align-items: flex-start;
+    text-align: start;
+    margin-inline: 0;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  /* Phones have no physical A-; keyboard — keep the footer clean and scannable */
+  .tf-keydeck {
+    display: none;
+  }
+
+  .tf-landing-footer__nav {
+    align-items: flex-start;
+    text-align: start;
+    gap: 2px;
+  }
+
+  .landing-page .landing-footer nav a,
+  .landing-page .landing-footer nav button,
+  .tf-landing-footer__nav a,
+  .tf-landing-footer__nav button {
+    justify-content: flex-start;
+    text-align: start;
+    font-size: 14px;
+    min-height: 36px;
+  }
+
+  .tf-landing-footer__prefs {
+    justify-content: flex-start;
+    width: 100%;
+    margin-block-start: 0;
+  }
+
+  .tf-landing-footer__bottom {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    text-align: start;
+    gap: 12px 16px;
+    width: 100%;
+  }
+
+  .tf-landing-footer__legal {
+    justify-content: flex-start;
+    gap: 8px 12px;
+  }
+
+  .tf-landing-footer__status {
+    font-size: 12px;
+  }
+
+  /* Compact public subpage footer on mobile/tablet */
+  .tf-deck-footer {
+    margin-top: 40px;
+  }
+
+  .tf-deck-footer > div > div {
+    align-items: flex-start;
+    text-align: start;
+    gap: 18px;
+  }
+
+  .tf-deck-footer > div > div > div:first-child {
+    align-items: flex-start;
+  }
+
+  .tf-deck-footer nav {
+    justify-content: flex-start;
+    gap: 4px 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .tf-landing-adaptive,
+  .tf-landing-path,
+  .landing-page .landing-focus-section,
+  .landing-page .tf-landing-faq {
+    padding-inline: 16px;
+    padding-block: 52px;
+  }
+
+  /* Soft tactile divider between editorial sections on narrow screens */
+  .tf-landing-path,
+  .landing-page .landing-focus-section,
+  .landing-page .tf-landing-faq {
+    border-block-start: 1px solid color-mix(in srgb, var(--tf-color-border-subtle) 70%, transparent);
+  }
+
+  /* Centered editorial storytelling intros paired with crisp start-aligned data cards */
+  .tf-landing-adaptive__intro,
+  .tf-landing-path__intro,
+  .tf-landing-progress__intro,
+  .tf-landing-faq__intro {
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+  }
+
+  .tf-landing-adaptive__intro > *,
+  .tf-landing-path__intro > *,
+  .tf-landing-progress__intro > *,
+  .tf-landing-faq__intro > * {
+    margin-inline: auto;
+    max-width: 34ch;
+  }
+
+  .tf-landing-progress__anatomy {
+    display: flex;
+    justify-content: center;
+  }
+
+  .tf-landing-progress__anatomy img {
+    width: min(260px, 84%);
+  }
+
+  /* Elevated tactile centerpiece look for the hero interactive drill card */
+  .landing-drill {
+    border-radius: 18px;
+    border-color: color-mix(in srgb, var(--tf-color-text-inverse) 20%, transparent);
+    box-shadow:
+      0 22px 48px -20px rgba(8, 12, 20, 0.7),
+      inset 0 1px 0 color-mix(in srgb, var(--tf-color-text-inverse) 10%, transparent);
+  }
+
+  /* Crisp rounded card framing for evidence sheets and sample map */
+  .tf-evidence-sheet,
+  .tf-sample-map,
+  .tf-key-evidence-sheet {
+    border-radius: 20px;
+    box-shadow: var(--tf-shadow-card);
+  }
+
+  .tf-evidence-sheet,
+  .tf-sample-map,
+  .tf-key-evidence-sheet {
+    text-align: start;
+  }
+
+  /* Individual tactile accordion cards for FAQ on phones */
+  .tf-landing-faq__list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .tf-landing-faq__item {
+    border: 1px solid var(--tf-color-border-subtle);
+    border-radius: 16px;
+    background-color: var(--tf-color-bg-surface);
+    padding-inline: 16px;
+    box-shadow: var(--tf-shadow-card);
+    transition: border-color 180ms ease;
+  }
+
+  .tf-landing-faq__item[open] {
+    border-color: color-mix(in srgb, var(--tf-color-learning-accent) 45%, var(--tf-color-border-subtle));
+  }
+
+  .tf-landing-faq__item summary {
+    font-size: 15.5px;
+    line-height: 1.4;
+    padding-block: 16px;
+  }
+
+  .tf-landing-faq__item p {
+    font-size: 14.5px;
+    line-height: 1.6;
+    padding-block-end: 16px;
+  }
+
+  .landing-closing {
+    padding-inline: 16px;
+    padding-block: 56px;
+    text-align: center;
+  }
+
+  .landing-closing-inner {
+    min-height: auto;
+    gap: 18px;
+  }
+
+  .landing-closing h2 {
+    font-size: clamp(2rem, 8.8vw, 2.75rem);
+    line-height: 1.08;
   }
 }

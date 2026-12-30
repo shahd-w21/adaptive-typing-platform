@@ -90,7 +90,7 @@ export function PrivacyHowItWorksPage() {
   return (
     <div ref={rootRef} className="flex min-h-full flex-col bg-page text-ink">
       {/* Dark-navy technical header with quick jump pills */}
-      <header className="tf-editorial-hero relative flex min-h-[520px] flex-col justify-center overflow-hidden bg-inverse px-4 pt-28 pb-16 text-on-inverse sm:min-h-[560px] sm:px-6 lg:h-[600px] lg:pt-28 lg:pb-16 xl:px-8">
+      <header className="tf-editorial-hero relative flex min-h-[420px] flex-col justify-center overflow-hidden bg-inverse px-4 pt-24 pb-12 text-on-inverse sm:min-h-[520px] sm:px-6 sm:pt-28 sm:pb-16 lg:h-[600px] lg:pt-28 lg:pb-16 xl:px-8">
         <div className="tf-editorial-hero__grid" aria-hidden="true" />
         {/* Layered geometric technical art matching the About hero */}
         <svg

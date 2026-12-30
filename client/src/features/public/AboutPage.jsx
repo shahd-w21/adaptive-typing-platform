@@ -77,7 +77,7 @@ export function AboutPage() {
     <div ref={rootRef} className="flex min-h-full flex-col bg-page text-ink">
       {/* Dark-navy editorial hero with subtle graph-paper grid */}
       <section
-        className="tf-editorial-hero relative flex min-h-[520px] flex-col justify-center overflow-hidden bg-inverse px-4 pt-28 pb-16 text-on-inverse sm:min-h-[560px] sm:px-6 lg:h-[600px] lg:pt-28 lg:pb-16 xl:px-8"
+        className="tf-editorial-hero relative flex min-h-[420px] flex-col justify-center overflow-hidden bg-inverse px-4 pt-24 pb-12 text-on-inverse sm:min-h-[520px] sm:px-6 sm:pt-28 sm:pb-16 lg:h-[600px] lg:pt-28 lg:pb-16 xl:px-8"
         aria-labelledby="about-page-title"
       >
         <div className="tf-editorial-hero__grid" aria-hidden="true" />
@@ -143,7 +143,7 @@ export function AboutPage() {
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-on-inverse/78 sm:text-lg">
             {t('publicPages.about.lead')}
           </p>
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+          <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
             <Link to={accountDestination} className="landing-primary tf-btn-shine tf-pressable">
               {status === 'authenticated'
                 ? t('nav.dashboard')

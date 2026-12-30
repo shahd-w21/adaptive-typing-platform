@@ -304,7 +304,7 @@ export function PublicHeader({ activeTab, onNavigate }) {
       <a href="#main-content" className="skip-link">
         {t('navigation.skipToContent')}
       </a>
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-50 px-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5 sm:pt-3">
         <header
           ref={headerRef}
           data-scrolled={isScrolled ? 'true' : undefined}
@@ -318,9 +318,20 @@ export function PublicHeader({ activeTab, onNavigate }) {
           onMouseLeave={openMega ? scheduleMegaClose : undefined}
           className="site-header public-site-header pointer-events-auto relative mx-auto w-full max-w-[1320px] rounded-full border"
         >
-          <div className="public-site-header__inner flex min-h-[58px] w-full flex-nowrap items-center justify-between gap-3 px-4 py-1.5 lg:px-5 xl:px-6">
-            {/* Brand Logo + Desktop Nav (inline-start) */}
-            <div className="flex min-w-0 items-center gap-3 xl:gap-5">
+          <div className="public-site-header__inner flex min-h-[52px] w-full flex-nowrap items-center justify-between gap-2 px-3 py-1 sm:min-h-[58px] sm:gap-3 sm:px-4 sm:py-1.5 lg:px-5 xl:px-6">
+            {/* Brand Logo + Mobile Menu Trigger (start side: Left in EN · Right in AR) + Desktop Nav */}
+            <div className="flex min-w-0 items-center gap-2 xl:gap-5">
+              <button
+                type="button"
+                className="tf-pressable flex size-9 shrink-0 items-center justify-center rounded-full text-on-inverse/90 hover:bg-white/10 hover:text-on-inverse lg:hidden"
+                aria-label={t('nav.openMenu')}
+                aria-expanded={menuOpen}
+                aria-controls={menuOpen ? menuId : undefined}
+                onClick={() => setMenuOpen(true)}
+              >
+                <MenuIcon size={20} />
+              </button>
+
               <Link
                 to="/"
                 aria-label={t('navigation.homeLabel')}
@@ -388,15 +399,15 @@ export function PublicHeader({ activeTab, onNavigate }) {
               </nav>
             </div>
 
-            {/* Mobile Controls */}
-            <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            {/* Mobile Right/End: Primary CTA pill */}
+            <div className="flex shrink-0 items-center lg:hidden">
               {status === 'authenticated' ? (
                 <button
                   type="button"
                   onClick={() =>
                     navigate(user?.role === 'admin' ? 'admin' : 'dashboard')
                   }
-                  className="tf-pressable min-h-9 rounded-full bg-action-primary px-4 py-1.5 text-[13px] font-bold text-action-foreground hover:bg-action-hover"
+                  className="tf-pressable min-h-9 whitespace-nowrap rounded-full bg-action-primary px-3.5 py-1.5 text-xs font-bold text-action-foreground hover:bg-action-hover sm:px-4 sm:text-[13px]"
                 >
                   {t('nav.dashboard')}
                 </button>
@@ -404,21 +415,11 @@ export function PublicHeader({ activeTab, onNavigate }) {
                 <button
                   type="button"
                   onClick={() => navigate('register')}
-                  className="tf-pressable min-h-9 rounded-full bg-action-primary px-4 py-1.5 text-[13px] font-bold text-action-foreground hover:bg-action-hover"
+                  className="tf-pressable min-h-9 whitespace-nowrap rounded-full bg-action-primary px-3.5 py-1.5 text-xs font-bold text-action-foreground hover:bg-action-hover sm:px-4 sm:text-[13px]"
                 >
                   {t('nav.register')}
                 </button>
               )}
-              <button
-                type="button"
-                className="tf-pressable flex size-9 items-center justify-center rounded-full text-on-inverse/85 hover:bg-white/10 hover:text-on-inverse"
-                aria-label={t('nav.openMenu')}
-                aria-expanded={menuOpen}
-                aria-controls={menuOpen ? menuId : undefined}
-                onClick={() => setMenuOpen(true)}
-              >
-                <MenuIcon size={20} />
-              </button>
             </div>
 
             {/* Desktop Right: Subtle controls + Login link + Pill primary CTA */}
@@ -530,75 +531,125 @@ export function PublicHeader({ activeTab, onNavigate }) {
         onClose={() => setMenuOpen(false)}
         id={menuId}
         label={t('navigation.public')}
-        className="m-0 me-auto h-dvh w-[min(20rem,90vw)] p-5"
+        className="tf-drawer m-0 me-auto h-dvh w-[min(21rem,88vw)] rounded-none border-0 border-e border-border-subtle p-0"
       >
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <BrandLogo compact />
-          <button
-            type="button"
-            onClick={() => setMenuOpen(false)}
-            aria-label={t('common.close')}
-            className="tf-pressable flex size-11 shrink-0 items-center justify-center rounded-control text-ink hover:bg-subtle"
-          >
-            <XIcon />
-          </button>
-        </div>
-        <nav
-          aria-label={t('navigation.public')}
-          className="flex flex-col gap-1.5"
-        >
-          {renderLinks('drawer')}
-          <div className="my-2 border-t border-border-subtle" />
-          {status === 'authenticated' ? (
-            <>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(user?.role === 'admin' ? 'admin' : 'dashboard')
-                }
-                className="tf-pressable min-h-11 rounded-control bg-action-primary px-3.5 py-2 text-start text-sm font-bold text-action-foreground hover:bg-action-hover"
-              >
-                {t('nav.dashboard')}
-              </button>
-              <button
-                type="button"
-                onClick={() => signOut()}
-                className="tf-pressable min-h-11 rounded-control px-3.5 py-2 text-start text-sm font-bold text-ink hover:bg-subtle"
-              >
-                {t('nav.logout')}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => navigate('login')}
-                className="tf-pressable min-h-11 rounded-control px-3.5 py-2 text-start text-sm font-bold text-ink hover:bg-subtle"
-              >
-                {t('nav.login')}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('register')}
-                className="tf-pressable min-h-11 rounded-control bg-action-primary px-3.5 py-2 text-start text-sm font-bold text-action-foreground hover:bg-action-hover"
-              >
-                {t('nav.register')}
-              </button>
-            </>
-          )}
-        </nav>
-        <div className="mt-5 grid gap-3 border-t border-border-subtle pt-4">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-bold text-ink">
-              {t('preferences.language')}
-            </span>
-            <LanguageSelector compact />
+        <div className="flex h-full flex-col bg-surface">
+          {/* Drawer Header */}
+          <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-page/60 px-5 py-4 pt-[max(1rem,env(safe-area-inset-top))]">
+            <Link
+              to="/"
+              onClick={() => setMenuOpen(false)}
+              aria-label={t('navigation.homeLabel')}
+              className="inline-flex items-center rounded-full"
+            >
+              <BrandLogo compact />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label={t('common.close')}
+              className="tf-pressable flex size-10 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink hover:bg-subtle"
+            >
+              <XIcon size={18} />
+            </button>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-bold text-ink">
-              {t('preferences.appearance')}
-            </span>
-            <AppearanceSelector compact />
+
+          {/* Drawer Navigation */}
+          <nav
+            aria-label={t('navigation.public')}
+            className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-4 py-5"
+          >
+            <p className="mb-1 px-2.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+              {t('landing.exploreTitle')}
+            </p>
+            {drawerDestinations.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => navigate(item.id)}
+                  className={`tf-drawer__item tf-pressable flex min-h-12 w-full items-center justify-between gap-3 rounded-control px-3 py-2.5 text-start text-[14.5px] transition-colors ${
+                    isActive
+                      ? 'bg-learning-soft font-bold text-learning-strong'
+                      : 'font-semibold text-ink hover:bg-subtle/80'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span
+                      className="size-2 shrink-0 rounded-full bg-learning-accent"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
+
+            <div className="my-4 border-t border-border-subtle" />
+
+            <p className="mb-1 px-2.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+              {t('landing.accountTitle')}
+            </p>
+            <div className="flex flex-col gap-2.5 pt-1">
+              {status === 'authenticated' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(user?.role === 'admin' ? 'admin' : 'dashboard')
+                    }
+                    className="tf-pressable flex min-h-12 w-full items-center justify-center rounded-full bg-action-primary px-4 py-2.5 text-sm font-bold text-action-foreground hover:bg-action-hover"
+                  >
+                    {t('nav.dashboard')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => signOut()}
+                    className="tf-pressable flex min-h-11 w-full items-center justify-center rounded-full border border-border-control bg-surface px-4 py-2 text-sm font-bold text-ink hover:bg-subtle"
+                  >
+                    {t('nav.logout')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('register')}
+                    className="tf-pressable flex min-h-12 w-full items-center justify-center rounded-full bg-action-primary px-4 py-2.5 text-sm font-bold text-action-foreground hover:bg-action-hover"
+                  >
+                    {t('nav.register')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('login')}
+                    className="tf-pressable flex min-h-11 w-full items-center justify-center rounded-full border border-border-control bg-surface px-4 py-2 text-sm font-bold text-ink hover:bg-subtle"
+                  >
+                    {t('nav.login')}
+                  </button>
+                </>
+              )}
+            </div>
+          </nav>
+
+          {/* Bottom Preferences Card */}
+          <div className="mt-auto border-t border-border-subtle bg-page/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="grid gap-2.5 rounded-card border border-border-subtle bg-surface p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13px] font-bold text-ink">
+                  {t('preferences.language')}
+                </span>
+                <LanguageSelector compact />
+              </div>
+              <div className="h-px bg-border-subtle" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13px] font-bold text-ink">
+                  {t('preferences.appearance')}
+                </span>
+                <AppearanceSelector compact />
+              </div>
+            </div>
           </div>
         </div>
       </Dialog>
