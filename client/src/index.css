@@ -7105,3 +7105,447 @@ dialog.tf-drawer[open]::backdrop {
     line-height: 1.08;
   }
 }
+
+/* ==========================================================================
+   TypeFlow Opening Splash Screen — "Journey of a Keystroke"
+   Sculpted cobalt `F` keycap glides along a curved SVG learning path through
+   Anchor -> Rhythm -> Flow milestones, then reveals the wordmark and exits.
+   ========================================================================== */
+
+@keyframes tf-splash-grid-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tf-splash-route-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tf-splash-ripple-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+@keyframes tf-splash-node-light {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tf-splash-label-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tf-splash-key-click {
+  0% {
+    transform: scale(0.86);
+  }
+  12% {
+    transform: scale(1);
+  }
+  88% {
+    transform: scale(1);
+  }
+  94% {
+    transform: scale(0.92) translateY(3px);
+  }
+  100% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes tf-splash-sparks {
+  0%, 64% {
+    opacity: 0;
+    transform: translate(568px, 178px) scale(0.55);
+  }
+  76% {
+    opacity: 1;
+    transform: translate(568px, 178px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(568px, 178px) scale(1.4);
+  }
+}
+
+@keyframes tf-splash-socket-glow {
+  0%, 60% {
+    opacity: 0.3;
+    stroke-dashoffset: 24;
+  }
+  80%, 100% {
+    opacity: 0.9;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tf-splash-brand-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tf-splash-type-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes tf-splash-caret-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.15;
+  }
+}
+
+.tf-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100dvh;
+  padding: 20px max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left));
+  overflow: hidden;
+  background-color: var(--tf-color-bg-inverse);
+  color: var(--tf-color-text-inverse);
+  pointer-events: none;
+  opacity: 1;
+  transform: scale(1);
+  will-change: opacity, transform;
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tf-splash[data-phase="exiting"] {
+  opacity: 0;
+  transform: scale(1.04);
+}
+
+.tf-splash__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--tf-color-text-inverse) 6.5%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--tf-color-text-inverse) 6.5%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 44px 44px;
+  mask-image: radial-gradient(circle at 50% 48%, #000 18%, transparent 78%);
+  -webkit-mask-image: radial-gradient(circle at 50% 48%, #000 18%, transparent 78%);
+  animation: tf-splash-grid-fade 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tf-splash__vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 54% 42% at 50% 45%,
+      color-mix(in srgb, var(--tf-color-learning-accent) 20%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 34% 26% at 70% 58%,
+      color-mix(in srgb, var(--tf-color-illustration-tangerine) 12%, transparent) 0%,
+      transparent 70%
+    );
+  pointer-events: none;
+}
+
+.tf-splash__stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 660px;
+}
+
+.tf-splash__hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--tf-color-text-inverse) 16%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tf-color-text-inverse) 6%, transparent);
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  animation: tf-splash-brand-in 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tf-splash__hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--tf-color-illustration-tangerine);
+}
+
+.tf-splash__hud-item {
+  color: color-mix(in srgb, var(--tf-color-text-inverse) 86%, transparent);
+}
+
+.tf-splash__hud-item--accent {
+  color: #93C5FD;
+}
+
+.tf-splash__hud-sep {
+  color: color-mix(in srgb, var(--tf-color-text-inverse) 32%, transparent);
+}
+
+.tf-splash__flight {
+  width: 100%;
+  max-width: 640px;
+}
+
+.tf-splash__flight-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.tf-splash__baseline {
+  stroke: color-mix(in srgb, var(--tf-color-text-inverse) 10%, transparent);
+  stroke-width: 1;
+}
+
+.tf-splash__guide {
+  stroke: color-mix(in srgb, var(--tf-color-text-inverse) 10%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+
+.tf-splash__socket {
+  fill: color-mix(in srgb, var(--tf-color-illustration-tangerine) 5%, transparent);
+  stroke: color-mix(in srgb, var(--tf-color-illustration-tangerine) 58%, transparent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 6;
+  animation: tf-splash-socket-glow 1650ms ease both;
+}
+
+.tf-splash__route-track {
+  stroke: color-mix(in srgb, var(--tf-color-text-inverse) 18%, transparent);
+  stroke-width: 2.5;
+  stroke-dasharray: 5 7;
+  stroke-linecap: round;
+}
+
+.tf-splash__route-draw {
+  stroke: url(#tf-splash-route-grad);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: tf-splash-route-draw 1380ms cubic-bezier(0.32, 0, 0.2, 1) 100ms forwards;
+}
+
+.tf-splash__ripple {
+  fill: none;
+  stroke: var(--tf-color-learning-accent);
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tf-splash-ripple-burst 740ms cubic-bezier(0.22, 1, 0.36, 1) var(--node-delay, 0ms) forwards;
+}
+
+.tf-splash__milestone--flow .tf-splash__ripple {
+  stroke: var(--tf-color-illustration-tangerine);
+}
+
+.tf-splash__node {
+  transform-box: fill-box;
+  transform-origin: center;
+  stroke: var(--tf-color-bg-inverse);
+  stroke-width: 2.5;
+  fill: color-mix(in srgb, var(--tf-color-text-inverse) 72%, transparent);
+  animation: tf-splash-node-light 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--node-delay, 0ms) forwards;
+}
+
+.tf-splash__milestone--rhythm .tf-splash__node {
+  fill: var(--tf-color-learning-accent);
+}
+
+.tf-splash__milestone--flow .tf-splash__node {
+  fill: var(--tf-color-illustration-tangerine);
+}
+
+.tf-splash__milestone-label {
+  fill: color-mix(in srgb, var(--tf-color-text-inverse) 72%, transparent);
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  opacity: 0;
+  animation: tf-splash-label-rise 400ms cubic-bezier(0.22, 1, 0.36, 1) var(--node-delay, 0ms) forwards;
+}
+
+.tf-splash__sparks line {
+  stroke: var(--tf-color-illustration-tangerine);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.tf-splash__sparks {
+  opacity: 0;
+  transform-origin: 0 0;
+  animation: tf-splash-sparks 2100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tf-splash__traveler {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tf-splash-key-click 1680ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+
+.tf-splash__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 4px;
+  opacity: 0;
+  animation: tf-splash-brand-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 1220ms forwards;
+}
+
+.tf-splash__wordmark-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tf-splash__wordmark {
+  display: inline-block;
+  font-family: var(--tf-font-editorial);
+  font-size: clamp(2.15rem, 6.8vw, 3.45rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: var(--tf-color-text-inverse);
+  animation: tf-splash-type-reveal 500ms steps(8, end) 1300ms both;
+}
+
+.tf-splash__caret {
+  display: inline-block;
+  width: 3.5px;
+  height: clamp(1.75rem, 5.4vw, 2.7rem);
+  border-radius: 2px;
+  background-color: var(--tf-color-illustration-tangerine);
+  animation: tf-splash-caret-blink 540ms ease-in-out infinite;
+}
+
+.tf-splash__telemetry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border: 1px solid color-mix(in srgb, var(--tf-color-text-inverse) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tf-color-text-inverse) 5%, transparent);
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--tf-color-text-inverse) 70%, transparent);
+}
+
+.tf-splash__telemetry-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tf-color-text-inverse) 34%, transparent);
+}
+
+.tf-splash__telemetry-ok {
+  color: #86EFAC;
+}
+
+@media (max-width: 520px) {
+  .tf-splash__stage {
+    gap: 12px;
+  }
+
+  .tf-splash__hud {
+    font-size: 10px;
+    padding: 5px 12px;
+  }
+
+  .tf-splash__milestone-label {
+    font-size: 15.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .tf-splash__telemetry {
+    font-size: 10px;
+    padding: 4px 12px;
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-splash {
+    display: none;
+  }
+}
